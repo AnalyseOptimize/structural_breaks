@@ -1,0 +1,12 @@
+pandas 
+numpy
+matplotlib
+torch
+hydra-core
+omegaconf
+loguru
+arch
+scikit-learn
+statsmodels
+seaborn
+notebook

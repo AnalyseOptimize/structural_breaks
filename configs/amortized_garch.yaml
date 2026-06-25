@@ -1,0 +1,51 @@
+seed: 42
+
+logging:
+  dir: logs
+
+params:
+  omega: [0.01, 0.20]
+  alpha: [0.02, 0.25]
+  beta: [0.40, 0.95]
+  stationarity_margin: 0.98
+
+data:
+  nsteps: 512
+  burn_in: 10
+
+model:
+  channels: [32, 32, 64]
+  kernel_size: 5
+  dropout: 0.10
+  hidden_dim: 64
+
+train:
+  steps: 2
+  batch_size: 128
+  lr: 0.001
+  min_lr: 0.00001
+  weight_decay: 0.0001
+  grad_clip: 1.0
+  device: cpu
+
+validation:
+  nsims: 512
+  batch_size: 256
+  every: 100
+
+final_tests:
+  enabled: false
+  run_mle: true
+  nsims: 100
+  nsteps: 1000
+  parameter_sets:
+    - [0.03, 0.06, 0.88]
+    - [0.08, 0.12, 0.75]
+    - [0.15, 0.20, 0.55]
+  length_test_params: [0.08, 0.10, 0.80]
+  length_grid: [128, 256, 512, 1024, 2048]
+
+hydra:
+  output_subdir: null
+  run:
+    dir: .
