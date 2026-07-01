@@ -10,3 +10,6 @@ scikit-learn
 statsmodels
 seaborn
 notebook
+plotly
+tqdm
+ruptures

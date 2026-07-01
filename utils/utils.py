@@ -1,6 +1,9 @@
-import pandas as pd
 from pathlib import Path
-from typing import List
+from typing import Iterable, List, Optional
+
+import numpy as np
+import pandas as pd
+import datetime
 
 
 def load_data() -> List[pd.DataFrame]:
@@ -16,3 +19,140 @@ def load_data() -> List[pd.DataFrame]:
         dataframes.append(df)
 
     return dataframes
+
+def calculate_returns(df):
+
+    LUNCH_START = datetime.time(11,30)
+    LUNCH_END = datetime.time(13,00)
+    OPEN = datetime.time(9,30)
+    CLOSE = datetime.time(15,00)
+
+    times = df["time"].dt.time
+
+    is_valid_times = (
+        (times >= OPEN) & 
+        (times <= CLOSE) & 
+        ~((times >= LUNCH_START) & (times < LUNCH_END))
+    )
+
+    is_valid_volume = df["volume"].gt(0)
+
+    valid_rows = is_valid_times & is_valid_volume
+
+    result = df.loc[valid_rows].copy()
+
+    result.sort_values(
+        by = "time", 
+        inplace = True, 
+        ignore_index = True, 
+    )
+
+    trading_days = result["time"].dt.date
+
+    result["log_returns"] = (
+        np.log(result["close"])
+        .groupby(trading_days, sort=False)
+        .diff() 
+    )
+
+    # first bar
+
+    first_row_of_day = ~trading_days.duplicated()
+    result.loc[first_row_of_day, "log_returns"] = np.log(
+        result.loc[first_row_of_day, "close"] / result.loc[first_row_of_day, "open"]
+    )
+
+
+    return result
+
+
+
+
+
+def plot_cp(
+    signal,
+    change_points: Iterable[int],
+    fig=None,
+    title: Optional[str] = None,
+    signal_label: str = "Signal",
+    segmented_label: str = "Piecewise-constant signal",
+    y_size: Optional[float] = None,
+) -> object:
+    """Plot a signal and its segment-wise mean values.
+
+    ``change_points`` are 0-based split indices: a point ``c`` starts a new
+    segment at ``signal[c]``.
+    """
+    import plotly.graph_objects as go
+
+    if isinstance(signal, pd.Series):
+        index = signal.index
+        values = signal.to_numpy(dtype=float)
+    else:
+        values = np.asarray(signal, dtype=float)
+        index = np.arange(values.size)
+
+    if values.ndim != 1:
+        raise ValueError("signal must be one-dimensional")
+    if values.size == 0:
+        raise ValueError("signal must contain at least one observation")
+    if not np.all(np.isfinite(values)):
+        raise ValueError("signal must contain only finite values")
+    if y_size is not None and y_size <= 0:
+        raise ValueError("y_size must be positive")
+
+    cps = sorted(set(int(cp) for cp in change_points if 0 < int(cp) < values.size))
+    boundaries = [0, *cps, values.size]
+    segmented_signal = np.empty_like(values, dtype=float)
+
+    for start, end in zip(boundaries[:-1], boundaries[1:]):
+        segmented_signal[start:end] = values[start:end].mean()
+
+    if fig is None:
+        fig = go.Figure()
+
+    fig.add_trace(
+        go.Scatter(
+            x=index,
+            y=values,
+            mode="lines",
+            name=signal_label,
+            line={"width": 1},
+            opacity=0.45,
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=index,
+            y=segmented_signal,
+            mode="lines",
+            name=segmented_label,
+            line={"width": 2, "shape": "hv"},
+        )
+    )
+
+    for cp in cps:
+        fig.add_vline(
+            x=index[cp],
+            line_width=1,
+            line_dash="dash",
+            line_color="rgba(0, 0, 0, 0.35)",
+        )
+
+    fig.update_layout(
+        title=title,
+        xaxis_title="Time",
+        yaxis_title="Signal",
+        hovermode="x unified",
+        template="plotly_white",
+        legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "xanchor": "left", "x": 0},
+    )
+    fig.update_xaxes(rangeslider_visible=True)
+    if y_size is not None:
+        fig.update_yaxes(range=[0, y_size])
+
+    return fig
+
+
+plot_bv_with_segments = plot_cp
+plot_rv_with_segments = plot_cp

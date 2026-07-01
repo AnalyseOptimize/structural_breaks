@@ -131,7 +131,7 @@ class HFTDetector(BaseEstimator):
         fitted = np.full(n_obs, values.mean(), dtype=float)
         beta = np.zeros(0, dtype=float)
 
-        for _ in tqdm(range(max_candidates)):
+        for _ in tqdm(range(max_candidates), disable=not self.verbose):
             residual = values - fitted
             correlations = self._step_correlations(residual, eligible)
             if active:
