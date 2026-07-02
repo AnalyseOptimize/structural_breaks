@@ -16,3 +16,4 @@ ruptures
 catboost
 xgboost
 lightgbm
+optuna
