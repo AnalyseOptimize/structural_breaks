@@ -13,3 +13,6 @@ notebook
 plotly
 tqdm
 ruptures
+catboost
+xgboost
+lightgbm

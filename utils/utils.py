@@ -67,8 +67,6 @@ def calculate_returns(df):
 
 
 
-
-
 def plot_cp(
     signal,
     change_points: Iterable[int],
