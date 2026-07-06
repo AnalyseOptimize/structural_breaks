@@ -4,6 +4,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from tqdm import tqdm
 import torch
 from loguru import logger
 from sklearn.metrics import mean_absolute_error, mean_squared_error
@@ -55,7 +56,7 @@ def train_one_fold(model, train_data, args, device):
     for epoch in range(1, args.epochs + 1):
         losses = []
 
-        for X, y in loader:
+        for X, y in tqdm(loader):
             X = X.to(device)
             y = y.to(device)
 
@@ -92,8 +93,8 @@ def main():
     parser.add_argument("--df-index", type=int, default=0)
     parser.add_argument("--seq-len", type=int, default=64)
     parser.add_argument("--k-folds", type=int, default=5)
-    parser.add_argument("--epochs", type=int, default=5)
-    parser.add_argument("--batch-size", type=int, default=256)
+    parser.add_argument("--epochs", type=int, default=10)
+    parser.add_argument("--batch-size", type=int, default=64)
     parser.add_argument("--lr", type=float, default=1e-3)
     parser.add_argument("--weight-decay", type=float, default=1e-4)
     parser.add_argument("--d-model", type=int, default=32) # hidden tim

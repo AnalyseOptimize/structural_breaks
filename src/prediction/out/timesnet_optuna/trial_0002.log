@@ -1,0 +1,22 @@
+2026-07-02 21:17:24 | INFO | trial=2 params={'d_model': 16, 'd_ff': 64, 'e_layers': 1, 'top_k': 3, 'num_kernels': 6, 'dropout': 0.010316556334565519, 'lr': 0.0022038218939289885, 'weight_decay': 5.975027999960295e-06, 'batch_size': 128, 'seq_len': 128}
+2026-07-02 21:23:35 | INFO | trial=2 epoch=1 train_loss=0.02135015 val_rmse=0.01755759 val_mae=0.01288673
+2026-07-02 21:29:58 | INFO | trial=2 epoch=2 train_loss=0.00139241 val_rmse=0.01228364 val_mae=0.00974843
+2026-07-02 21:36:15 | INFO | trial=2 epoch=3 train_loss=0.00075869 val_rmse=0.00677911 val_mae=0.00518888
+2026-07-02 21:42:24 | INFO | trial=2 epoch=4 train_loss=0.00044707 val_rmse=0.00475812 val_mae=0.00342512
+2026-07-02 21:48:29 | INFO | trial=2 epoch=5 train_loss=0.00029052 val_rmse=0.00421103 val_mae=0.00310033
+2026-07-02 21:54:46 | INFO | trial=2 epoch=6 train_loss=0.00020897 val_rmse=0.00398796 val_mae=0.00291990
+2026-07-02 22:00:54 | INFO | trial=2 epoch=7 train_loss=0.00013308 val_rmse=0.00464473 val_mae=0.00381155
+2026-07-02 22:06:57 | INFO | trial=2 epoch=8 train_loss=0.00009873 val_rmse=0.00310816 val_mae=0.00224329
+2026-07-02 22:12:59 | INFO | trial=2 epoch=9 train_loss=0.00008301 val_rmse=0.00421846 val_mae=0.00362032
+2026-07-02 22:19:02 | INFO | trial=2 epoch=10 train_loss=0.00006387 val_rmse=0.00268831 val_mae=0.00193481
+2026-07-02 22:25:04 | INFO | trial=2 epoch=11 train_loss=0.00005793 val_rmse=0.00264190 val_mae=0.00193594
+2026-07-02 22:31:06 | INFO | trial=2 epoch=12 train_loss=0.00004485 val_rmse=0.00308941 val_mae=0.00241970
+2026-07-02 22:37:08 | INFO | trial=2 epoch=13 train_loss=0.00003970 val_rmse=0.00235628 val_mae=0.00160502
+2026-07-02 22:43:17 | INFO | trial=2 epoch=14 train_loss=0.00003383 val_rmse=0.00219544 val_mae=0.00145095
+2026-07-02 22:49:36 | INFO | trial=2 epoch=15 train_loss=0.00003136 val_rmse=0.00255032 val_mae=0.00202914
+2026-07-02 22:55:59 | INFO | trial=2 epoch=16 train_loss=0.00002858 val_rmse=0.00194892 val_mae=0.00128638
+2026-07-02 23:02:20 | INFO | trial=2 epoch=17 train_loss=0.00002420 val_rmse=0.00227285 val_mae=0.00159087
+2026-07-02 23:08:23 | INFO | trial=2 epoch=18 train_loss=0.00002257 val_rmse=0.00189300 val_mae=0.00124949
+2026-07-02 23:14:24 | INFO | trial=2 epoch=19 train_loss=0.00002321 val_rmse=0.00232571 val_mae=0.00179572
+2026-07-02 23:20:27 | INFO | trial=2 epoch=20 train_loss=0.00002045 val_rmse=0.00251652 val_mae=0.00205416
+2026-07-02 23:20:27 | INFO | trial=2 done best_rmse=0.00189300 best_mae=0.00124949 naive_rmse=0.00170513 naive_mae=0.00091179

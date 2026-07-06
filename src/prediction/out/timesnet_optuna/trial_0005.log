@@ -1,0 +1,5 @@
+2026-07-02 23:43:52 | INFO | trial=5 params={'d_model': 32, 'd_ff': 128, 'e_layers': 1, 'top_k': 1, 'num_kernels': 6, 'dropout': 0.19126724140656393, 'lr': 0.002044187835249379, 'weight_decay': 2.6100256506134754e-05, 'batch_size': 128, 'seq_len': 128}
+2026-07-03 08:17:59 | INFO | trial=5 epoch=1 train_loss=0.02328757 val_rmse=0.00972517 val_mae=0.00679293
+2026-07-03 16:52:06 | INFO | trial=5 epoch=2 train_loss=0.00067728 val_rmse=0.00583180 val_mae=0.00502311
+2026-07-04 01:26:05 | INFO | trial=5 epoch=3 train_loss=0.00036804 val_rmse=0.00355963 val_mae=0.00270915
+2026-07-04 09:59:23 | INFO | trial=5 epoch=4 train_loss=0.00023499 val_rmse=0.00365171 val_mae=0.00276923

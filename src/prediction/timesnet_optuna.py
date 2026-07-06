@@ -80,8 +80,8 @@ def suggest_params(trial, args):
 
 def train_trial(trial, df, args, out_dir, device):
     params = suggest_params(trial, args)
-    params["batch_size"] = 256
-    params["seq_len"] = 256
+    params["batch_size"] = 128
+    params["seq_len"] = 128
     trial_log = out_dir / f"trial_{trial.number:04d}.log"
     trial_handler = logger.add(
         trial_log,
@@ -212,7 +212,7 @@ def main():
     parser.add_argument("--df-index", type=int, default=0)
     parser.add_argument("--k-folds", type=int, default=5)
     parser.add_argument("--epochs", type=int, default=20)
-    parser.add_argument("--n-trials", type=int, default=20)
+    parser.add_argument("--n-trials", type=int, default=100)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--study-name", default="timesnet_optuna")

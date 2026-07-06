@@ -1,0 +1,87 @@
+2026-07-02 15:31:31 | INFO | Using device: cuda
+2026-07-02 15:31:31 | INFO | study_name=timesnet_optuna target_name=abs_log_returns h=1 df_index=0 k_folds=5 epochs=20 n_trials=100
+2026-07-02 15:31:42 | INFO | trial=0 params={'d_model': 32, 'd_ff': 32, 'e_layers': 3, 'top_k': 2, 'num_kernels': 6, 'dropout': 0.2497327922401265, 'lr': 0.00020589728197687926, 'weight_decay': 3.5113563139704077e-06, 'batch_size': 256, 'seq_len': 256}
+2026-07-02 15:41:00 | INFO | trial=0 epoch=1 train_loss=0.20605647 val_rmse=0.09716139 val_mae=0.07388488
+2026-07-02 15:54:23 | INFO | trial=0 epoch=2 train_loss=0.08232013 val_rmse=0.03286800 val_mae=0.02378614
+2026-07-02 16:11:22 | INFO | trial=0 epoch=3 train_loss=0.02065011 val_rmse=0.01309761 val_mae=0.01033536
+2026-07-02 16:21:19 | INFO | Using device: cuda
+2026-07-02 16:21:19 | INFO | study_name=timesnet_optuna target_name=abs_log_returns h=1 df_index=0 k_folds=5 epochs=20 n_trials=100
+2026-07-02 16:21:22 | INFO | trial=0 params={'d_model': 32, 'd_ff': 32, 'e_layers': 3, 'top_k': 2, 'num_kernels': 6, 'dropout': 0.2497327922401265, 'lr': 0.00020589728197687926, 'weight_decay': 3.5113563139704077e-06, 'batch_size': 128, 'seq_len': 128}
+2026-07-02 16:27:41 | INFO | trial=0 epoch=1 train_loss=0.15257292 val_rmse=0.05453989 val_mae=0.04148106
+2026-07-02 16:34:46 | INFO | trial=0 epoch=2 train_loss=0.02616458 val_rmse=0.01202108 val_mae=0.00927295
+2026-07-02 16:42:44 | INFO | trial=0 epoch=3 train_loss=0.00333371 val_rmse=0.00971814 val_mae=0.00625472
+2026-07-02 16:50:26 | INFO | trial=0 epoch=4 train_loss=0.00107626 val_rmse=0.01228467 val_mae=0.00685219
+2026-07-02 16:59:42 | INFO | trial=0 epoch=5 train_loss=0.00050769 val_rmse=0.01512245 val_mae=0.00842278
+2026-07-02 17:08:36 | INFO | trial=0 epoch=6 train_loss=0.00030035 val_rmse=0.02085577 val_mae=0.01155079
+2026-07-02 17:17:25 | INFO | trial=0 epoch=7 train_loss=0.00020735 val_rmse=0.02928723 val_mae=0.01826297
+2026-07-02 17:25:54 | INFO | trial=0 epoch=8 train_loss=0.00016016 val_rmse=0.03532015 val_mae=0.02465764
+2026-07-02 17:34:29 | INFO | trial=0 epoch=9 train_loss=0.00026038 val_rmse=0.46445689 val_mae=0.31968477
+2026-07-02 17:43:04 | INFO | trial=0 epoch=10 train_loss=0.00791762 val_rmse=0.01941434 val_mae=0.00723577
+2026-07-02 17:51:43 | INFO | trial=0 epoch=11 train_loss=0.00026074 val_rmse=0.01979987 val_mae=0.00741002
+2026-07-02 18:00:17 | INFO | trial=0 epoch=12 train_loss=0.00020591 val_rmse=0.01996566 val_mae=0.00750916
+2026-07-02 18:08:55 | INFO | trial=0 epoch=13 train_loss=0.00016870 val_rmse=0.01988103 val_mae=0.00730776
+2026-07-02 18:18:49 | INFO | trial=0 epoch=14 train_loss=0.00014735 val_rmse=0.02048834 val_mae=0.00785197
+2026-07-02 18:27:32 | INFO | trial=0 epoch=15 train_loss=0.00013291 val_rmse=0.02075559 val_mae=0.00796167
+2026-07-02 18:36:08 | INFO | trial=0 epoch=16 train_loss=0.00011527 val_rmse=0.02051887 val_mae=0.00756413
+2026-07-02 18:44:49 | INFO | trial=0 epoch=17 train_loss=0.00010381 val_rmse=0.02074573 val_mae=0.00767611
+2026-07-02 18:53:25 | INFO | trial=0 epoch=18 train_loss=0.00009505 val_rmse=0.02325382 val_mae=0.00873092
+2026-07-02 19:01:58 | INFO | trial=0 epoch=19 train_loss=0.00008494 val_rmse=0.02392931 val_mae=0.00916332
+2026-07-02 19:10:43 | INFO | trial=0 epoch=20 train_loss=0.00007709 val_rmse=0.02391998 val_mae=0.00918483
+2026-07-02 19:10:43 | INFO | trial=0 done best_rmse=0.00971814 best_mae=0.00625472 naive_rmse=0.00170513 naive_mae=0.00091179
+2026-07-02 19:10:43 | INFO | trial=1 params={'d_model': 64, 'd_ff': 128, 'e_layers': 1, 'top_k': 2, 'num_kernels': 4, 'dropout': 0.15427033152408348, 'lr': 0.000750011895041699, 'weight_decay': 1.3783237455007196e-06, 'batch_size': 128, 'seq_len': 128}
+2026-07-02 19:17:00 | INFO | trial=1 epoch=1 train_loss=0.05828053 val_rmse=0.01859655 val_mae=0.01364612
+2026-07-02 19:23:18 | INFO | trial=1 epoch=2 train_loss=0.00393851 val_rmse=0.00985775 val_mae=0.00700737
+2026-07-02 19:29:36 | INFO | trial=1 epoch=3 train_loss=0.00152877 val_rmse=0.00695793 val_mae=0.00493645
+2026-07-02 19:35:54 | INFO | trial=1 epoch=4 train_loss=0.00090431 val_rmse=0.00518075 val_mae=0.00348218
+2026-07-02 19:42:19 | INFO | trial=1 epoch=5 train_loss=0.00065450 val_rmse=0.00508141 val_mae=0.00342625
+2026-07-02 19:48:38 | INFO | trial=1 epoch=6 train_loss=0.00048670 val_rmse=0.00446516 val_mae=0.00321848
+2026-07-02 19:54:58 | INFO | trial=1 epoch=7 train_loss=0.00039729 val_rmse=0.00377973 val_mae=0.00282556
+2026-07-02 20:01:18 | INFO | trial=1 epoch=8 train_loss=0.00033136 val_rmse=0.00327119 val_mae=0.00208901
+2026-07-02 20:07:38 | INFO | trial=1 epoch=9 train_loss=0.00028695 val_rmse=0.00334947 val_mae=0.00246281
+2026-07-02 20:13:58 | INFO | trial=1 epoch=10 train_loss=0.00026232 val_rmse=0.00492501 val_mae=0.00433011
+2026-07-02 20:20:28 | INFO | trial=1 epoch=11 train_loss=0.00022167 val_rmse=0.00364804 val_mae=0.00260724
+2026-07-02 20:26:49 | INFO | trial=1 epoch=12 train_loss=0.00019207 val_rmse=0.00303477 val_mae=0.00219873
+2026-07-02 20:33:05 | INFO | trial=1 epoch=13 train_loss=0.00017679 val_rmse=0.00260145 val_mae=0.00168861
+2026-07-02 20:39:24 | INFO | trial=1 epoch=14 train_loss=0.00015420 val_rmse=0.00266804 val_mae=0.00174536
+2026-07-02 20:45:43 | INFO | trial=1 epoch=15 train_loss=0.00014308 val_rmse=0.00382851 val_mae=0.00317329
+2026-07-02 20:52:05 | INFO | trial=1 epoch=16 train_loss=0.00012997 val_rmse=0.00347707 val_mae=0.00297816
+2026-07-02 20:58:25 | INFO | trial=1 epoch=17 train_loss=0.00012051 val_rmse=0.00214196 val_mae=0.00132596
+2026-07-02 21:04:43 | INFO | trial=1 epoch=18 train_loss=0.00010549 val_rmse=0.00249858 val_mae=0.00173210
+2026-07-02 21:11:02 | INFO | trial=1 epoch=19 train_loss=0.00009964 val_rmse=0.00231719 val_mae=0.00154716
+2026-07-02 21:17:24 | INFO | trial=1 epoch=20 train_loss=0.00009194 val_rmse=0.00269002 val_mae=0.00203178
+2026-07-02 21:17:24 | INFO | trial=1 done best_rmse=0.00214196 best_mae=0.00132596 naive_rmse=0.00170513 naive_mae=0.00091179
+2026-07-02 21:17:24 | INFO | trial=2 params={'d_model': 16, 'd_ff': 64, 'e_layers': 1, 'top_k': 3, 'num_kernels': 6, 'dropout': 0.010316556334565519, 'lr': 0.0022038218939289885, 'weight_decay': 5.975027999960295e-06, 'batch_size': 128, 'seq_len': 128}
+2026-07-02 21:23:35 | INFO | trial=2 epoch=1 train_loss=0.02135015 val_rmse=0.01755759 val_mae=0.01288673
+2026-07-02 21:29:58 | INFO | trial=2 epoch=2 train_loss=0.00139241 val_rmse=0.01228364 val_mae=0.00974843
+2026-07-02 21:36:15 | INFO | trial=2 epoch=3 train_loss=0.00075869 val_rmse=0.00677911 val_mae=0.00518888
+2026-07-02 21:42:24 | INFO | trial=2 epoch=4 train_loss=0.00044707 val_rmse=0.00475812 val_mae=0.00342512
+2026-07-02 21:48:29 | INFO | trial=2 epoch=5 train_loss=0.00029052 val_rmse=0.00421103 val_mae=0.00310033
+2026-07-02 21:54:46 | INFO | trial=2 epoch=6 train_loss=0.00020897 val_rmse=0.00398796 val_mae=0.00291990
+2026-07-02 22:00:54 | INFO | trial=2 epoch=7 train_loss=0.00013308 val_rmse=0.00464473 val_mae=0.00381155
+2026-07-02 22:06:57 | INFO | trial=2 epoch=8 train_loss=0.00009873 val_rmse=0.00310816 val_mae=0.00224329
+2026-07-02 22:12:59 | INFO | trial=2 epoch=9 train_loss=0.00008301 val_rmse=0.00421846 val_mae=0.00362032
+2026-07-02 22:19:02 | INFO | trial=2 epoch=10 train_loss=0.00006387 val_rmse=0.00268831 val_mae=0.00193481
+2026-07-02 22:25:04 | INFO | trial=2 epoch=11 train_loss=0.00005793 val_rmse=0.00264190 val_mae=0.00193594
+2026-07-02 22:31:06 | INFO | trial=2 epoch=12 train_loss=0.00004485 val_rmse=0.00308941 val_mae=0.00241970
+2026-07-02 22:37:08 | INFO | trial=2 epoch=13 train_loss=0.00003970 val_rmse=0.00235628 val_mae=0.00160502
+2026-07-02 22:43:17 | INFO | trial=2 epoch=14 train_loss=0.00003383 val_rmse=0.00219544 val_mae=0.00145095
+2026-07-02 22:49:36 | INFO | trial=2 epoch=15 train_loss=0.00003136 val_rmse=0.00255032 val_mae=0.00202914
+2026-07-02 22:55:59 | INFO | trial=2 epoch=16 train_loss=0.00002858 val_rmse=0.00194892 val_mae=0.00128638
+2026-07-02 23:02:20 | INFO | trial=2 epoch=17 train_loss=0.00002420 val_rmse=0.00227285 val_mae=0.00159087
+2026-07-02 23:08:23 | INFO | trial=2 epoch=18 train_loss=0.00002257 val_rmse=0.00189300 val_mae=0.00124949
+2026-07-02 23:14:24 | INFO | trial=2 epoch=19 train_loss=0.00002321 val_rmse=0.00232571 val_mae=0.00179572
+2026-07-02 23:20:27 | INFO | trial=2 epoch=20 train_loss=0.00002045 val_rmse=0.00251652 val_mae=0.00205416
+2026-07-02 23:20:27 | INFO | trial=2 done best_rmse=0.00189300 best_mae=0.00124949 naive_rmse=0.00170513 naive_mae=0.00091179
+2026-07-02 23:20:27 | INFO | trial=3 params={'d_model': 16, 'd_ff': 128, 'e_layers': 3, 'top_k': 3, 'num_kernels': 4, 'dropout': 0.058794858725743554, 'lr': 0.00011662890273931399, 'weight_decay': 9.462175356461487e-06, 'batch_size': 128, 'seq_len': 128}
+2026-07-02 23:38:29 | INFO | trial=3 epoch=1 train_loss=0.06039876 val_rmse=0.08688129 val_mae=0.06603657
+2026-07-02 23:38:29 | INFO | trial=3 pruned at epoch=1 val_rmse=0.08688129
+2026-07-02 23:38:29 | INFO | trial=4 params={'d_model': 64, 'd_ff': 128, 'e_layers': 3, 'top_k': 1, 'num_kernels': 2, 'dropout': 0.0016566351370807197, 'lr': 0.0016015312171361203, 'weight_decay': 0.00013199942261535007, 'batch_size': 128, 'seq_len': 128}
+2026-07-02 23:40:21 | INFO | trial=4 epoch=1 train_loss=0.01601092 val_rmse=0.01539838 val_mae=0.01205179
+2026-07-02 23:42:06 | INFO | trial=4 epoch=2 train_loss=0.00044007 val_rmse=0.01194078 val_mae=0.00941664
+2026-07-02 23:43:52 | INFO | trial=4 epoch=3 train_loss=0.00033178 val_rmse=0.01055198 val_mae=0.00849801
+2026-07-02 23:43:52 | INFO | trial=4 pruned at epoch=3 val_rmse=0.01055198
+2026-07-02 23:43:52 | INFO | trial=5 params={'d_model': 32, 'd_ff': 128, 'e_layers': 1, 'top_k': 1, 'num_kernels': 6, 'dropout': 0.19126724140656393, 'lr': 0.002044187835249379, 'weight_decay': 2.6100256506134754e-05, 'batch_size': 128, 'seq_len': 128}
+2026-07-03 08:17:59 | INFO | trial=5 epoch=1 train_loss=0.02328757 val_rmse=0.00972517 val_mae=0.00679293
+2026-07-03 16:52:06 | INFO | trial=5 epoch=2 train_loss=0.00067728 val_rmse=0.00583180 val_mae=0.00502311
+2026-07-04 01:26:05 | INFO | trial=5 epoch=3 train_loss=0.00036804 val_rmse=0.00355963 val_mae=0.00270915
+2026-07-04 09:59:23 | INFO | trial=5 epoch=4 train_loss=0.00023499 val_rmse=0.00365171 val_mae=0.00276923

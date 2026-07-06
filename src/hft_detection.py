@@ -267,26 +267,33 @@ class HFTDetector(BaseEstimator):
 
         objectives: List[float] = []
         best_paths: List[List[int]] = []
+        max_segments = max_k + 1
+        dp = np.full((max_segments + 1, n_boundaries), np.inf, dtype=float)
+        prev = np.full((max_segments + 1, n_boundaries), -1, dtype=int)
+        dp[0, 0] = 0.0
+        selected_k: Optional[int] = None
 
-        for k in range(max_k + 1):
-            segments = k + 1
-            dp = np.full((segments + 1, n_boundaries), np.inf, dtype=float)
-            prev = np.full((segments + 1, n_boundaries), -1, dtype=int)
-            dp[0, 0] = 0.0
-
-            for segment in range(1, segments + 1):
-                for end_idx in range(1, n_boundaries):
-                    for start_idx in range(segment - 1, end_idx):
-                        candidate_cost = dp[segment - 1, start_idx] + cost[start_idx, end_idx]
-                        if candidate_cost < dp[segment, end_idx]:
-                            dp[segment, end_idx] = candidate_cost
-                            prev[segment, end_idx] = start_idx
+        for segments in range(1, max_segments + 1):
+            k = segments - 1
+            for end_idx in range(1, n_boundaries):
+                for start_idx in range(segments - 1, end_idx):
+                    candidate_cost = dp[segments - 1, start_idx] + cost[start_idx, end_idx]
+                    if candidate_cost < dp[segments, end_idx]:
+                        dp[segments, end_idx] = candidate_cost
+                        prev[segments, end_idx] = start_idx
 
             objectives.append(float(dp[segments, n_boundaries - 1]))
             best_paths.append(self._backtrack_path(prev, boundaries, segments))
             self._print_rdp_progress(k, max_k, objectives, started_at)
 
-        selected_k = self._select_number_of_change_points(objectives)
+            selected_k = self._select_if_rdp_should_stop(objectives)
+            if selected_k is not None:
+                if self.verbose:
+                    print(f"rDP: stopping early after k={k}, selected_k={selected_k}")
+                break
+
+        if selected_k is None:
+            selected_k = self._select_number_of_change_points(objectives)
         if self.verbose:
             elapsed = time.perf_counter() - started_at
             print(f"rDP: selected_k={selected_k}, elapsed={elapsed:.2f}s")
@@ -295,11 +302,9 @@ class HFTDetector(BaseEstimator):
     @staticmethod
     def _estimate_rdp_transitions(n_boundaries: int, max_k: int) -> int:
         transitions = 0
-        for k in range(max_k + 1):
-            segments = k + 1
-            for segment in range(1, segments + 1):
-                for end_idx in range(1, n_boundaries):
-                    transitions += max(0, end_idx - (segment - 1))
+        for segments in range(1, max_k + 2):
+            for end_idx in range(1, n_boundaries):
+                transitions += max(0, end_idx - (segments - 1))
         return transitions
 
     def _print_rdp_progress(
@@ -349,6 +354,32 @@ class HFTDetector(BaseEstimator):
                 return k
 
         return finite_indices[-1]
+
+    def _select_if_rdp_should_stop(self, objectives: Sequence[float]) -> Optional[int]:
+        current_k = len(objectives) - 1
+        current_objective = objectives[-1]
+
+        if not np.isfinite(current_objective):
+            finite_indices = [idx for idx, value in enumerate(objectives[:-1]) if np.isfinite(value)]
+            return finite_indices[-1] if finite_indices else 0
+
+        previous_k = current_k - 1
+        if previous_k < 1:
+            return None
+
+        previous_objective = objectives[previous_k]
+        if not np.isfinite(previous_objective):
+            finite_indices = [idx for idx, value in enumerate(objectives[:previous_k]) if np.isfinite(value)]
+            return finite_indices[-1] if finite_indices else 0
+
+        if previous_objective <= 0:
+            return previous_k
+
+        ratio = current_objective / previous_objective
+        if ratio >= 1.0 - self.xi:
+            return previous_k
+
+        return None
 
     @staticmethod
     def _backtrack_path(prev: np.ndarray, boundaries: np.ndarray, segments: int) -> List[int]:
