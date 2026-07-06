@@ -6,6 +6,58 @@ import pandas as pd
 import datetime
 
 
+class ThresholdTuner:
+    def __init__(self, n_thresholds: int = 1001):
+        if n_thresholds < 2:
+            raise ValueError("n_thresholds must be at least 2")
+
+        self.n_thresholds = n_thresholds
+        self.threshold_ = None
+        self.best_score_ = None
+
+    def fit(self, y_true, y_score):
+        from sklearn.metrics import f1_score
+
+        y_true = np.asarray(y_true, dtype=int)
+        y_score = np.asarray(y_score, dtype=float)
+
+        if y_true.ndim != 1 or y_score.ndim != 1:
+            raise ValueError("y_true and y_score must be one-dimensional")
+        if y_true.size != y_score.size:
+            raise ValueError("y_true and y_score must have the same length")
+        if y_true.size == 0:
+            raise ValueError("y_true and y_score must be non-empty")
+        if not np.all(np.isfinite(y_score)):
+            raise ValueError("y_score must contain only finite values")
+
+        best_threshold = 1.0
+        best_score = -np.inf
+
+        for threshold in np.linspace(1.0, 0.0, self.n_thresholds):
+            y_pred = (y_score >= threshold).astype(int)
+            score = f1_score(y_true, y_pred, zero_division=0)
+            if score > best_score:
+                best_score = float(score)
+                best_threshold = float(threshold)
+
+        self.threshold_ = best_threshold
+        self.best_score_ = best_score
+        return self
+
+    def predict(self, y_score):
+        if self.threshold_ is None:
+            raise ValueError("ThresholdTuner must be fitted before predict")
+
+        y_score = np.asarray(y_score, dtype=float)
+        if not np.all(np.isfinite(y_score)):
+            raise ValueError("y_score must contain only finite values")
+
+        return (y_score >= self.threshold_).astype(int)
+
+    def fit_predict(self, y_true, y_score):
+        return self.fit(y_true, y_score).predict(y_score)
+
+
 def load_data() -> List[pd.DataFrame]:
     # read all data frames from data/ and return List[pd.DataFrame]
     data_dir = Path(__file__).resolve().parents[1] / "data"
@@ -36,6 +88,10 @@ def calculate_returns(df):
     )
 
     is_valid_volume = df["volume"].gt(0)
+    
+    # additional feature
+    df["nonzero_volume"] = 1
+    df.loc[is_valid_volume, "nonzero_volume"] = 0  
 
     valid_rows = is_valid_times & is_valid_volume
 

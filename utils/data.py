@@ -4,6 +4,76 @@ import torch
 import numpy as np
 
 
+BASE_AVAILABLE_FEATURES = [
+    "prev_day_close",
+    "price_upper_limit",
+    "price_lower_limit",
+    "hour",
+    "minute",
+]
+
+TIME_T_FEATURES = [
+    "gap",
+    "cp_last_5",
+    "cp_last_10",
+    "historical_bv_max",
+    "historical_bv_min",
+    "historical_abs_log_returns_max",
+    "historical_abs_log_returns_min",
+    "historical_bv_quantile_99",
+    "historical_bv_quantile_999",
+    "quantile_99_breach",
+    "quantile_999_breach",
+    "quantile_99_breach_last1",
+    "quantile_999_breach_last1",
+    "quantile_99_breach_last5",
+    "quantile_999_breach_last5",
+    "quantile_99_breach_last10",
+    "quantile_999_breach_last10",
+    "low_min_last14",
+    "high_max_last14",
+    "k_14",
+    "slow_k14",
+    "close_ewma12",
+    "close_ewma26",
+    "std_close",
+    "bv_ewma12",
+    "bv_ewma26",
+    "upper_bollinger_bound",
+    "lower_bollinger_bound",
+    "close_bollinger",
+    "bollinger_width",
+    "mom_2",
+    "mom_5",
+    "mom_10",
+    "acc_2_5",
+    "acc_5_10",
+    "macd_price",
+    "signal_price",
+    "macd_bv",
+    "signal_bv",
+    "g",
+    "d",
+    "rs_5",
+    "rs_10",
+    "rsi_5",
+    "rsi_10",
+    "zero_returns",
+    "zero__returns_frac_3",
+    "zero__returns_frac_5",
+    "zero__returns_frac_10",
+    "bv_std",
+    "rolling_breach_rate3",
+    "rolling_breach_rate5",
+    "tailcount3",
+    "tailcount5",
+]
+
+
+def existing_features(data, feature_names):
+    return [feature_name for feature_name in feature_names if feature_name in data.columns]
+
+
 class Data(Dataset):
     def __init__(self, df, lags, target_name, h):
         super().__init__()
@@ -17,14 +87,12 @@ class Data(Dataset):
         self.data = data.iloc[self.max_lag:, :].reset_index(drop=True)
         self.feature_names = feature_names
         self.lagges_features = [s for s in self.data.columns if "lag" in s]
-        self.available_features = [
-                                "prev_day_close",
-                                "price_upper_limit",
-                                "price_lower_limit", 
-                                "hour", 
-                                "minute"
-                                ]
+        self.available_features = existing_features(
+            self.data,
+            BASE_AVAILABLE_FEATURES + TIME_T_FEATURES,
+        )
         self.available_features += self.lagges_features
+        self.available_features = list(dict.fromkeys(self.available_features))
         self.target_name = target_name
         self.h = h
 
@@ -71,14 +139,11 @@ class TimeSeriesDataset(Dataset):
         feature_names = [
             "range",
             "close_location",
-            "close__minus_open",
+            "close_minus_open",
             "high_minus_close",
             "close_minus_low",
             "log_volume",
             "amihud",
-            "prev_day_close",
-            "price_upper_limit",
-            "price_lower_limit",
             "distance_up",
             "distance_low",
             "rv",
@@ -87,13 +152,10 @@ class TimeSeriesDataset(Dataset):
             "abs_log_returns",
         ]
 
-        self.available_features = [
-                                "prev_day_close",
-                                "price_upper_limit",
-                                "price_lower_limit",
-                                "hour",
-                                "minute"
-                                ]
+        self.available_features = existing_features(
+            data,
+            BASE_AVAILABLE_FEATURES + TIME_T_FEATURES,
+        )
         self.available_features += feature_names
         self.available_features = list(dict.fromkeys(self.available_features))
 
