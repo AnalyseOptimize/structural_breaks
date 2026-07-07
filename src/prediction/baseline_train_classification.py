@@ -1,8 +1,10 @@
 import argparse
+import json
 import re
 import sys
 from pathlib import Path
 
+import joblib
 import numpy as np
 import pandas as pd
 from loguru import logger
@@ -15,13 +17,14 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.append(str(ROOT))
 
 from utils.data import Data, PurgedCV
-from utils.utils import calculate_returns, load_data
+from utils.utils import ThresholdTuner, calculate_returns, load_data
 
 
 CP_FILENAME = "HFT_cp_0_1000_0.0001.npy"
 DF_INDEX = None
 TARGET_NAME = "cp"
 H = 1
+MIN_SEGMENT = 5
 POSITIVE_THRESHOLD = 0.5
 EXCLUDED_FEATURES = [
     "prev_day_close",
@@ -54,6 +57,19 @@ def load_change_points(cp_filename):
     return change_points.astype(int), cp_path
 
 
+def build_can_cp(cp, min_segment=MIN_SEGMENT):
+    cp = np.asarray(cp, dtype=int)
+    can_cp = np.zeros(cp.size, dtype=int)
+    last_cp = 0
+
+    for idx, is_cp in enumerate(cp):
+        can_cp[idx] = int(idx - last_cp >= min_segment)
+        if is_cp:
+            last_cp = idx
+
+    return can_cp
+
+
 def add_cp_target(df, change_points):
     df = df.copy()
     df[TARGET_NAME] = 0
@@ -61,6 +77,7 @@ def add_cp_target(df, change_points):
     cp_indices = np.asarray(change_points, dtype=int) + 1
     cp_indices = cp_indices[(0 <= cp_indices) & (cp_indices < len(df))]
     df.loc[cp_indices, TARGET_NAME] = 1
+    df["can_cp"] = build_can_cp(df[TARGET_NAME].to_numpy())
 
     return df
 
@@ -72,11 +89,17 @@ def make_model(model_name):
     if model_name == "catboost":
         from catboost import CatBoostClassifier
 
+        best_params = {'iterations': 200, 
+        'learning_rate': 0.05, 
+        'depth': 4, 
+        'l2_leaf_reg': 10.0, 
+        'auto_class_weights': 'SqrtBalanced'}
         return CatBoostClassifier(
-            iterations=500,
-            learning_rate=0.05,
-            depth=6,
+            iterations=best_params["iterations"],
+            learning_rate=best_params["learning_rate"],
+            depth=best_params["depth"],
             loss_function="Logloss",
+            auto_class_weights = best_params["auto_class_weights"],
             random_seed=42,
             verbose=False,
         )
@@ -138,8 +161,8 @@ def predict_positive_probability(model, X):
     return np.asarray(model.predict(X), dtype=float)
 
 
-def calc_metrics(y_true, y_prob):
-    y_pred = (y_prob >= POSITIVE_THRESHOLD).astype(int)
+def calc_metrics(y_true, y_prob, threshold=POSITIVE_THRESHOLD):
+    y_pred = (y_prob >= threshold).astype(int)
 
     if np.unique(y_true).size < 2:
         roc_auc = np.nan
@@ -206,8 +229,43 @@ def exclude_features(dataset, excluded_features):
 
 def test_metadata(dataset, subset, test_mask):
     idx = np.asarray(list(subset.indices), dtype=int)
-    idx = idx[test_mask]
-    return dataset.data.iloc[idx][[TARGET_NAME, "bv"]].reset_index(drop=True)
+    target_idx = idx + dataset.h
+    target_idx = target_idx[test_mask]
+    return dataset.data.iloc[target_idx][[TARGET_NAME, "bv", "can_cp"]].reset_index(drop=True)
+
+
+def target_can_cp(dataset, subset):
+    idx = np.asarray(list(subset.indices), dtype=int)
+    target_idx = idx + dataset.h
+    return dataset.data.iloc[target_idx]["can_cp"].to_numpy(dtype=bool)
+
+
+def subset_index_bounds(subset, mask=None):
+    idx = np.asarray(list(subset.indices), dtype=int)
+    if mask is not None:
+        idx = idx[mask]
+    if idx.size == 0:
+        return None, None
+    return int(idx.min()), int(idx.max())
+
+
+def save_model(model, model_dir, fold_id, model_name):
+    model_dir.mkdir(parents=True, exist_ok=True)
+    if model_name == "catboost" and hasattr(model, "save_model"):
+        model_path = model_dir / f"fold_{fold_id:04d}.cbm"
+        model.save_model(model_path)
+    else:
+        model_path = model_dir / f"fold_{fold_id:04d}.joblib"
+        joblib.dump(model, model_path)
+    return model_path
+
+
+def to_jsonable(value):
+    if isinstance(value, np.generic):
+        return value.item()
+    if isinstance(value, dict):
+        return {key: to_jsonable(item) for key, item in value.items()}
+    return value
 
 
 def main():
@@ -223,6 +281,9 @@ def main():
     out_dir = Path(__file__).resolve().parent / "out"
     out_dir.mkdir(parents=True, exist_ok=True)
     run_id = next_run_id(out_dir)
+    run_name = f"{args.model}_classification_{run_id:04d}"
+    run_dir = out_dir / run_name
+    run_dir.mkdir(parents=True, exist_ok=True)
     setup_logger(out_dir, run_id)
 
     change_points, cp_path = load_change_points(args.cp_filename)
@@ -230,8 +291,9 @@ def main():
 
     logger.info("Start baseline_train_classification")
     logger.info(
-        "run_id={} model={} target_name={} h={} lags={} k_folds={} df_index={} cp_file={}",
+        "run_id={} run_name={} model={} target_name={} h={} lags={} k_folds={} df_index={} cp_file={}",
         run_id,
+        run_name,
         args.model,
         TARGET_NAME,
         H,
@@ -258,21 +320,42 @@ def main():
         int(dataset.data[TARGET_NAME].sum()),
         len(dataset.data),
     )
+    logger.info(
+        "Rows where target shift is possible: {} / {}",
+        int(dataset.data["can_cp"].sum()),
+        len(dataset.data),
+    )
 
     rows = []
     prediction_frames = []
+    oof_y_true = []
+    oof_y_prob = []
 
     for fold_id, (train_data, test_data) in enumerate(PurgedCV(args.k_folds, args.lags, dataset), start=1):
         X_train, y_train = subset_to_numpy(train_data)
         X_test, y_test = subset_to_numpy(test_data)
+        train_can_cp = target_can_cp(dataset, train_data)
+        test_can_cp = target_can_cp(dataset, test_data)
 
-        train_mask = np.isfinite(X_train).all(axis=1) & np.isfinite(y_train)
+        train_mask = np.isfinite(X_train).all(axis=1) & np.isfinite(y_train) & train_can_cp
         test_mask = np.isfinite(X_test).all(axis=1) & np.isfinite(y_test)
+        test_can_cp = test_can_cp[test_mask]
 
         X_train = X_train[train_mask]
         y_train = y_train[train_mask]
         X_test = X_test[test_mask]
         y_test = y_test[test_mask]
+
+        train_start, train_end = subset_index_bounds(train_data, train_mask)
+        test_start, test_end = subset_index_bounds(test_data, test_mask)
+        logger.info(
+            "fold={} train_index_start={} train_index_end={} test_index_start={} test_index_end={}",
+            fold_id,
+            train_start,
+            train_end,
+            test_start,
+            test_end,
+        )
 
         if X_train.size == 0 or X_test.size == 0:
             logger.warning("fold={} skipped because train or test is empty after finite-value filtering", fold_id)
@@ -284,8 +367,13 @@ def main():
             model = clone(base_model)
 
         model.fit(X_train, y_train)
+        model_path = save_model(model, run_dir, fold_id, args.model)
+        logger.info("fold={} saved_model={}", fold_id, model_path)
         y_prob = predict_positive_probability(model, X_test)
+        y_prob = np.where(test_can_cp, y_prob, 0.0)
         y_naive_prob = np.zeros_like(y_test, dtype=float)
+        oof_y_true.append(y_test[test_can_cp])
+        oof_y_prob.append(y_prob[test_can_cp])
         metadata = test_metadata(dataset, test_data, test_mask)
         prediction_frames.append(
             pd.DataFrame(
@@ -293,12 +381,17 @@ def main():
                     "predicted_proba": y_prob,
                     "cp": metadata[TARGET_NAME].to_numpy(dtype=int),
                     "bv": metadata["bv"].to_numpy(dtype=float),
+                    "can_cp": metadata["can_cp"].to_numpy(dtype=int),
                 }
             )
         )
 
-        model_metrics = calc_metrics(y_test, y_prob)
-        naive_metrics = calc_metrics(y_test, y_naive_prob)
+        if not np.any(test_can_cp):
+            logger.warning("fold={} has no test rows where target shift is possible; metrics skipped", fold_id)
+            continue
+
+        model_metrics = calc_metrics(y_test[test_can_cp], y_prob[test_can_cp])
+        naive_metrics = calc_metrics(y_test[test_can_cp], y_naive_prob[test_can_cp])
 
         rows.append({"fold": fold_id, "model": args.model, **model_metrics})
         rows.append({"fold": fold_id, "model": "naive", **naive_metrics})
@@ -328,6 +421,22 @@ def main():
     if not rows:
         raise RuntimeError("No folds were evaluated")
 
+    if not oof_y_true:
+        raise RuntimeError("No out-of-fold rows where target shift is possible")
+
+    y_true_oof = np.concatenate(oof_y_true)
+    y_prob_oof = np.concatenate(oof_y_prob)
+    threshold_tuner = ThresholdTuner().fit(y_true_oof, y_prob_oof)
+    tuned_metrics = calc_metrics(y_true_oof, y_prob_oof, threshold=threshold_tuner.threshold_)
+    rows.append({"fold": "oof", "model": f"{args.model}_tuned", **tuned_metrics})
+    logger.info(
+        "Tuned threshold={} tuned_f1={:.8f} tuned_roc_auc={} tuned_pr_auc={}",
+        f"{threshold_tuner.threshold_:.6f}",
+        tuned_metrics["f1"],
+        f"{tuned_metrics['roc_auc']:.8f}" if np.isfinite(tuned_metrics["roc_auc"]) else "nan",
+        f"{tuned_metrics['pr_auc']:.8f}" if np.isfinite(tuned_metrics["pr_auc"]) else "nan",
+    )
+
     fold_metrics = pd.DataFrame(rows)
     metric_names = ["roc_auc", "pr_auc", "f1", "accuracy", "recall", "precision"]
     result = fold_metrics.groupby("model")[metric_names].mean().reset_index()
@@ -342,10 +451,24 @@ def main():
     predictions_path = out_dir / f"{args.model}_train_classification_predictions_{run_id:04d}.csv"
     predictions.to_csv(predictions_path, index=False)
 
+    threshold_path = run_dir / "threshold.json"
+    with threshold_path.open("w", encoding="utf-8") as f:
+        json.dump(
+            {
+                "threshold": to_jsonable(threshold_tuner.threshold_),
+                "best_f1": to_jsonable(threshold_tuner.best_score_),
+                "metrics": to_jsonable(tuned_metrics),
+            },
+            f,
+            indent=2,
+        )
+
     logger.info("Final metrics:\n{}", result)
     logger.info("Saved final table to {}", result_path)
     logger.info("Saved numbered final table to {}", numbered_result_path)
     logger.info("Saved test-fold predictions to {}", predictions_path)
+    logger.info("Saved fold models to {}", run_dir)
+    logger.info("Saved tuned threshold to {}", threshold_path)
 
 
 if __name__ == "__main__":

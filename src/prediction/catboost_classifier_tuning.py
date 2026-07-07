@@ -17,10 +17,11 @@ from utils.data import Data, PurgedCV
 from utils.utils import ThresholdTuner, calculate_returns, load_data
 
 
-CP_FILENAME = "HFT_cp_0_1000_0.0001.npy"
-DF_INDEX = None
+CP_FILENAME_TEMPLATE = "HFT_cp_{df_index}_1000_0.0001.npy"
+DF_INDEX = [0]
 TARGET_NAME = "cp"
 H = 1
+MIN_SEGMENT = 5
 LAGS = 5
 K_FOLDS = 5
 N_THRESHOLDS = 1001
@@ -42,18 +43,6 @@ PARAM_GRID = {
 }
 
 
-def infer_df_index(cp_filename):
-    match = re.search(r"(?:^|_)cp_(\d+)_", cp_filename)
-    if match:
-        return int(match.group(1))
-
-    match = re.search(r"_(\d+)_", cp_filename)
-    if match:
-        return int(match.group(1))
-
-    raise ValueError("Could not infer df_index from cp filename; pass --df-index explicitly")
-
-
 def load_change_points(cp_filename):
     cp_path = ROOT / "out" / cp_filename
     if not cp_path.exists():
@@ -66,6 +55,19 @@ def load_change_points(cp_filename):
     return change_points.astype(int), cp_path
 
 
+def build_can_cp(cp, min_segment=MIN_SEGMENT):
+    cp = np.asarray(cp, dtype=int)
+    can_cp = np.zeros(cp.size, dtype=int)
+    last_cp = 0
+
+    for idx, is_cp in enumerate(cp):
+        can_cp[idx] = int(idx - last_cp >= min_segment)
+        if is_cp:
+            last_cp = idx
+
+    return can_cp
+
+
 def add_cp_target(df, change_points):
     df = df.copy()
     df[TARGET_NAME] = 0
@@ -73,6 +75,7 @@ def add_cp_target(df, change_points):
     cp_indices = np.asarray(change_points, dtype=int) + 1
     cp_indices = cp_indices[(0 <= cp_indices) & (cp_indices < len(df))]
     df.loc[cp_indices, TARGET_NAME] = 1
+    df["can_cp"] = build_can_cp(df[TARGET_NAME].to_numpy())
 
     return df
 
@@ -145,24 +148,33 @@ def subset_to_numpy(subset):
     return X, y
 
 
+def target_can_cp(dataset, subset):
+    idx = np.asarray(list(subset.indices), dtype=int)
+    target_idx = idx + dataset.h
+    return dataset.data.iloc[target_idx]["can_cp"].to_numpy(dtype=bool)
+
+
 def prepare_folds(dataset, k_folds, lags):
     folds = []
     for fold_id, (train_data, test_data) in enumerate(PurgedCV(k_folds, lags, dataset), start=1):
         X_train, y_train = subset_to_numpy(train_data)
         X_test, y_test = subset_to_numpy(test_data)
+        train_can_cp = target_can_cp(dataset, train_data)
+        test_can_cp = target_can_cp(dataset, test_data)
 
-        train_mask = np.isfinite(y_train)
+        train_mask = np.isfinite(y_train) & train_can_cp
         test_mask = np.isfinite(y_test)
         X_train = X_train[train_mask]
         y_train = y_train[train_mask]
         X_test = X_test[test_mask]
         y_test = y_test[test_mask]
+        test_can_cp = test_can_cp[test_mask]
 
         if X_train.size == 0 or X_test.size == 0:
             logger.warning("fold={} skipped because train or test is empty", fold_id)
             continue
 
-        folds.append((fold_id, X_train, y_train, X_test, y_test))
+        folds.append((fold_id, X_train, y_train, X_test, y_test, test_can_cp))
 
     if not folds:
         raise RuntimeError("No folds were prepared")
@@ -202,17 +214,27 @@ def evaluate_params(params, folds, feature_names, n_thresholds):
     y_true_parts = []
     y_prob_parts = []
 
-    for fold_id, X_train, y_train, X_test, y_test in folds:
+    for fold_id, X_train, y_train, X_test, y_test, test_can_cp in folds:
         y_prob = predict_fold(params, feature_names, X_train, y_train, X_test, y_test)
-        y_true_parts.append(y_test)
-        y_prob_parts.append(y_prob)
+        y_prob = np.where(test_can_cp, y_prob, 0.0)
+
+        if not np.any(test_can_cp):
+            logger.warning("params={} fold={} has no possible test rows; metrics skipped", params, fold_id)
+            continue
+
+        y_true_parts.append(y_test[test_can_cp])
+        y_prob_parts.append(y_prob[test_can_cp])
         logger.info(
-            "params={} fold={} done positives_train={} positives_test={}",
+            "params={} fold={} done positives_train={} positives_test={} possible_test_rows={}",
             params,
             fold_id,
             int(y_train.sum()),
-            int(y_test.sum()),
+            int(y_test[test_can_cp].sum()),
+            int(test_can_cp.sum()),
         )
+
+    if not y_true_parts:
+        raise RuntimeError("No possible out-of-fold rows for parameter evaluation")
 
     y_true = np.concatenate(y_true_parts)
     y_prob = np.concatenate(y_prob_parts)
@@ -234,8 +256,8 @@ def to_jsonable(value):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--cp-filename", type=str, default=CP_FILENAME)
-    parser.add_argument("--df-index", type=int, default=DF_INDEX)
+    parser.add_argument("--cp-filename-template", type=str, default=CP_FILENAME_TEMPLATE)
+    parser.add_argument("--df-index", type=int, nargs="*", default=DF_INDEX)
     parser.add_argument("--lags", type=int, default=LAGS)
     parser.add_argument("--k-folds", type=int, default=K_FOLDS)
     parser.add_argument("--n-thresholds", type=int, default=N_THRESHOLDS)
@@ -247,72 +269,88 @@ def main():
     run_id = next_run_id(out_dir)
     setup_logger(out_dir, run_id)
 
-    change_points, cp_path = load_change_points(args.cp_filename)
-    df_index = args.df_index if args.df_index is not None else infer_df_index(args.cp_filename)
-
     logger.info("Start catboost_classifier_tuning")
     logger.info(
-        "run_id={} target_name={} h={} lags={} k_folds={} df_index={} cp_file={}",
+        "run_id={} target_name={} h={} lags={} k_folds={} df_index={}",
         run_id,
         TARGET_NAME,
         H,
         args.lags,
         args.k_folds,
-        df_index,
-        cp_path,
+        args.df_index,
     )
+    logger.info("CP filename template: {}", args.cp_filename_template)
     logger.info("Param grid: {}", PARAM_GRID)
 
     dataframes = load_data()
-    df = calculate_returns(dataframes[df_index])
-    df = add_cp_target(df, change_points)
-    dataset = Data(df, lags=args.lags, target_name=TARGET_NAME, h=H)
-    excluded_applied, excluded_missing = exclude_features(dataset, args.excluded_features)
+    best_by_df = {}
 
-    logger.info("Excluded features requested ({}): {}", len(args.excluded_features), args.excluded_features)
-    logger.info("Excluded features applied ({}): {}", len(excluded_applied), excluded_applied)
-    if excluded_missing:
-        logger.warning("Excluded features not found ({}): {}", len(excluded_missing), excluded_missing)
-    logger.info("Used features ({}): {}", len(dataset.available_features), dataset.available_features)
-    logger.info(
-        "Target positives: {} / {}",
-        int(dataset.data[TARGET_NAME].sum()),
-        len(dataset.data),
-    )
+    for df_index in args.df_index:
+        cp_filename = args.cp_filename_template.format(df_index=df_index)
+        change_points, cp_path = load_change_points(cp_filename)
+        logger.info("Start df_index={} cp_file={}", df_index, cp_path)
 
-    folds = prepare_folds(dataset, args.k_folds, args.lags)
-    rows = []
+        df = calculate_returns(dataframes[df_index])
+        df = add_cp_target(df, change_points)
+        dataset = Data(df, lags=args.lags, target_name=TARGET_NAME, h=H)
+        excluded_applied, excluded_missing = exclude_features(dataset, args.excluded_features)
 
-    for param_id, params in enumerate(param_product(PARAM_GRID), start=1):
-        logger.info("param_id={} start params={}", param_id, params)
-        metrics = evaluate_params(
-            params=params,
-            folds=folds,
-            feature_names=dataset.available_features,
-            n_thresholds=args.n_thresholds,
-        )
-        row = {"param_id": param_id, **params, **metrics}
-        rows.append(row)
+        logger.info("Excluded features requested ({}): {}", len(args.excluded_features), args.excluded_features)
+        logger.info("Excluded features applied ({}): {}", len(excluded_applied), excluded_applied)
+        if excluded_missing:
+            logger.warning("Excluded features not found ({}): {}", len(excluded_missing), excluded_missing)
+        logger.info("Used features ({}): {}", len(dataset.available_features), dataset.available_features)
         logger.info(
-            "param_id={} f1={:.8f} threshold={:.6f} positive_rate={:.8f}",
-            param_id,
-            metrics["f1"],
-            metrics["threshold"],
-            metrics["positive_rate"],
+            "Target positives: {} / {}; possible target rows: {} / {}",
+            int(dataset.data[TARGET_NAME].sum()),
+            len(dataset.data),
+            int(dataset.data["can_cp"].sum()),
+            len(dataset.data),
         )
 
-    results = pd.DataFrame(rows).sort_values("f1", ascending=False).reset_index(drop=True)
-    best = results.iloc[0].to_dict()
+        folds = prepare_folds(dataset, args.k_folds, args.lags)
+        rows = []
 
-    results_path = out_dir / f"catboost_classifier_tuning_results_{run_id:04d}.csv"
-    best_path = out_dir / f"catboost_classifier_tuning_best_{run_id:04d}.json"
-    results.to_csv(results_path, index=False)
+        for param_id, params in enumerate(param_product(PARAM_GRID), start=1):
+            logger.info("df_index={} param_id={} start params={}", df_index, param_id, params)
+            metrics = evaluate_params(
+                params=params,
+                folds=folds,
+                feature_names=dataset.available_features,
+                n_thresholds=args.n_thresholds,
+            )
+            row = {"df_index": df_index, "param_id": param_id, **params, **metrics}
+            rows.append(row)
+            logger.info(
+                "df_index={} param_id={} f1={:.8f} threshold={:.6f} positive_rate={:.8f}",
+                df_index,
+                param_id,
+                metrics["f1"],
+                metrics["threshold"],
+                metrics["positive_rate"],
+            )
+
+        results = pd.DataFrame(rows).sort_values("f1", ascending=False).reset_index(drop=True)
+        best = results.iloc[0].to_dict()
+        param_keys = list(PARAM_GRID)
+        best_by_df[str(df_index)] = {
+            "params": {key: to_jsonable(best[key]) for key in param_keys},
+            "threshold": to_jsonable(best["threshold"]),
+            "f1": to_jsonable(best["f1"]),
+            "positive_rate": to_jsonable(best["positive_rate"]),
+            "target_positive_rate": to_jsonable(best["target_positive_rate"]),
+        }
+
+        results_path = out_dir / f"catboost_classifier_tuning_results_df_{df_index}_{run_id:04d}.csv"
+        results.to_csv(results_path, index=False)
+        logger.info("df_index={} best result: {}", df_index, best)
+        logger.info("df_index={} saved tuning results to {}", df_index, results_path)
+
+    best_path = out_dir / f"catboost_classifier_tuning_best_by_df_{run_id:04d}.json"
     with best_path.open("w", encoding="utf-8") as f:
-        json.dump({key: to_jsonable(value) for key, value in best.items()}, f, indent=2)
+        json.dump(best_by_df, f, indent=2)
 
-    logger.info("Best result: {}", best)
-    logger.info("Saved tuning results to {}", results_path)
-    logger.info("Saved best result to {}", best_path)
+    logger.info("Saved best params by df_index to {}", best_path)
 
 
 if __name__ == "__main__":
