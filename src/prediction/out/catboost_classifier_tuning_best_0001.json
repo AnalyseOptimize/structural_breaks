@@ -1,0 +1,12 @@
+{
+  "param_id": 12,
+  "iterations": 200,
+  "learning_rate": 0.05,
+  "depth": 4,
+  "l2_leaf_reg": 10.0,
+  "auto_class_weights": "SqrtBalanced",
+  "f1": 0.21109902067464636,
+  "threshold": 0.44099999999999995,
+  "positive_rate": 0.008233076453955757,
+  "target_positive_rate": 0.004504629372955591
+}
