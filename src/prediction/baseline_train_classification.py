@@ -26,6 +26,14 @@ TARGET_NAME = "cp"
 H = 1
 MIN_SEGMENT = 5
 POSITIVE_THRESHOLD = 0.5
+CATBOOST_BEST_PARAMS_FILENAME = "catboost_classifier_tuning_best_by_df_0002.json"
+DEFAULT_CATBOOST_PARAMS = {
+    "iterations": 200,
+    "learning_rate": 0.05,
+    "depth": 4,
+    "l2_leaf_reg": 10.0,
+    "auto_class_weights": "SqrtBalanced",
+}
 EXCLUDED_FEATURES = [
     "prev_day_close",
     "price_upper_limit",
@@ -57,6 +65,42 @@ def load_change_points(cp_filename):
     return change_points.astype(int), cp_path
 
 
+def resolve_catboost_best_params_path(path_value, out_dir):
+    path = Path(path_value)
+    if path.is_absolute():
+        return path
+
+    candidates = [
+        out_dir / path,
+        ROOT / path,
+        Path.cwd() / path,
+    ]
+    for candidate in candidates:
+        if candidate.exists():
+            return candidate
+
+    return candidates[0]
+
+
+def load_catboost_best_params(path, df_index):
+    if not path.exists():
+        raise FileNotFoundError(f"CatBoost best params file not found: {path}")
+
+    with path.open("r", encoding="utf-8") as f:
+        best_by_df = json.load(f)
+
+    entry = best_by_df.get(str(df_index))
+    if entry is None:
+        available = ", ".join(sorted(best_by_df))
+        raise KeyError(f"No CatBoost best params for df_index={df_index} in {path}; available keys: {available}")
+
+    params = entry.get("params") if isinstance(entry, dict) else None
+    if not isinstance(params, dict) or not params:
+        raise ValueError(f"CatBoost best params entry for df_index={df_index} must contain a non-empty 'params' dict")
+
+    return params, entry
+
+
 def build_can_cp(cp, min_segment=MIN_SEGMENT):
     cp = np.asarray(cp, dtype=int)
     can_cp = np.zeros(cp.size, dtype=int)
@@ -82,26 +126,24 @@ def add_cp_target(df, change_points):
     return df
 
 
-def make_model(model_name):
+def make_model(model_name, catboost_params=None):
     if model_name == "logreg":
         return LogisticRegression(max_iter=1000, class_weight="balanced", random_state=42)
 
     if model_name == "catboost":
         from catboost import CatBoostClassifier
 
-        best_params = {'iterations': 200, 
-        'learning_rate': 0.05, 
-        'depth': 4, 
-        'l2_leaf_reg': 10.0, 
-        'auto_class_weights': 'SqrtBalanced'}
+        best_params = dict(DEFAULT_CATBOOST_PARAMS)
+        if catboost_params is not None:
+            best_params.update(catboost_params)
+        model_params = {
+            **best_params,
+            "loss_function": "Logloss",
+            "random_seed": 42,
+            "verbose": False,
+        }
         return CatBoostClassifier(
-            iterations=best_params["iterations"],
-            learning_rate=best_params["learning_rate"],
-            depth=best_params["depth"],
-            loss_function="Logloss",
-            auto_class_weights = best_params["auto_class_weights"],
-            random_seed=42,
-            verbose=False,
+            **model_params,
         )
 
     if model_name == "xgboost":
@@ -276,6 +318,7 @@ def main():
     parser.add_argument("--lags", type=int, default=5)
     parser.add_argument("--k-folds", type=int, default=5)
     parser.add_argument("--excluded-features", type=str, nargs="*", default=EXCLUDED_FEATURES)
+    parser.add_argument("--catboost-best-params-file", type=str, default=CATBOOST_BEST_PARAMS_FILENAME)
     args = parser.parse_args()
 
     out_dir = Path(__file__).resolve().parent / "out"
@@ -288,6 +331,9 @@ def main():
 
     change_points, cp_path = load_change_points(args.cp_filename)
     df_index = args.df_index if args.df_index is not None else infer_df_index(args.cp_filename)
+    catboost_params = None
+    catboost_best_entry = None
+    catboost_best_params_path = None
 
     logger.info("Start baseline_train_classification")
     logger.info(
@@ -303,12 +349,24 @@ def main():
         cp_path,
     )
 
+    if args.model == "catboost":
+        catboost_best_params_path = resolve_catboost_best_params_path(args.catboost_best_params_file, out_dir)
+        catboost_params, catboost_best_entry = load_catboost_best_params(catboost_best_params_path, df_index)
+        logger.info(
+            "Loaded CatBoost best params from {} for df_index={}: params={} tuning_f1={} tuning_threshold={}",
+            catboost_best_params_path,
+            df_index,
+            catboost_params,
+            catboost_best_entry.get("f1"),
+            catboost_best_entry.get("threshold"),
+        )
+
     dataframes = load_data()
     df = calculate_returns(dataframes[df_index])
     df = add_cp_target(df, change_points)
     dataset = Data(df, lags=args.lags, target_name=TARGET_NAME, h=H)
     excluded_applied, excluded_missing = exclude_features(dataset, args.excluded_features)
-    base_model = make_model(args.model)
+    base_model = make_model(args.model, catboost_params=catboost_params)
 
     logger.info("Excluded features requested ({}): {}", len(args.excluded_features), args.excluded_features)
     logger.info("Excluded features applied ({}): {}", len(excluded_applied), excluded_applied)
@@ -458,6 +516,17 @@ def main():
                 "threshold": to_jsonable(threshold_tuner.threshold_),
                 "best_f1": to_jsonable(threshold_tuner.best_score_),
                 "metrics": to_jsonable(tuned_metrics),
+                "catboost_best_params_file": str(catboost_best_params_path) if catboost_best_params_path else None,
+                "catboost_params": to_jsonable(catboost_params),
+                "catboost_tuning_metadata": to_jsonable(
+                    {
+                        key: value
+                        for key, value in (catboost_best_entry or {}).items()
+                        if key != "params"
+                    }
+                )
+                if catboost_best_entry
+                else None,
             },
             f,
             indent=2,
