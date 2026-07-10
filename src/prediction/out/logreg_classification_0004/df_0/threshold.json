@@ -1,0 +1,18 @@
+{
+  "df_index": 0,
+  "cp_file": "/home/nikita/git/structural_breaks/out/HFT_cp_0_1000_0.0001.npy",
+  "threshold": 0.979,
+  "best_f1": 0.24812030075187969,
+  "metrics": {
+    "roc_auc": 0.8522689291682736,
+    "pr_auc": 0.14448730965973253,
+    "f1": 0.24812030075187969,
+    "accuracy": 0.9830343131017517,
+    "recall": 0.275,
+    "precision": 0.22602739726027396,
+    "fpr": 0.009684192484038222
+  },
+  "catboost_best_params_file": null,
+  "catboost_params": null,
+  "catboost_tuning_metadata": null
+}
