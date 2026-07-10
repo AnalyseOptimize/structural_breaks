@@ -38,6 +38,7 @@ EXCLUDED_FEATURES = [
     "prev_day_close",
     "price_upper_limit",
     "price_lower_limit",
+    "zero_returns"
 ]
 
 
