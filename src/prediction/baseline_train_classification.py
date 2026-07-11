@@ -1,4 +1,5 @@
 import argparse
+import ast
 import json
 import re
 import sys
@@ -20,8 +21,8 @@ from utils.data import Data, PurgedCV
 from utils.utils import ThresholdTuner, calculate_returns, load_data
 
 
-CP_FILENAME = "HFT_cp_0_1000_0.0001.npy"
-DF_INDEX = None
+CP_FILENAME = "HFT_cp_{df_index}_1000_0.0001.npy"
+DF_INDEX = range(0,16)
 TARGET_NAME = "cp"
 H = 1
 MIN_SEGMENT = 5
@@ -52,6 +53,109 @@ def infer_df_index(cp_filename):
         return int(match.group(1))
 
     raise ValueError("Could not infer df_index from cp filename; pass --df-index explicitly")
+
+
+def parse_range_expression(value):
+    match = re.fullmatch(r"range\((.*)\)", value.strip())
+    if not match:
+        return None
+
+    args_text = match.group(1).strip()
+    if not args_text:
+        raise ValueError("df-index range expression must contain at least one argument")
+
+    try:
+        range_args = [int(part.strip()) for part in args_text.split(",") if part.strip()]
+    except ValueError as exc:
+        raise ValueError(f"Invalid df-index range expression: {value!r}") from exc
+
+    if len(range_args) not in (1, 2, 3):
+        raise ValueError(f"df-index range expression expects 1 to 3 arguments: {value!r}")
+
+    try:
+        return list(range(*range_args))
+    except ValueError as exc:
+        raise ValueError(f"Invalid df-index range expression {value!r}: {exc}") from exc
+
+
+def parse_slice_expression(value):
+    parts = [part.strip() for part in value.split(":")]
+    if len(parts) not in (2, 3) or not parts[1]:
+        raise ValueError(f"Invalid df-index slice expression: {value!r}")
+
+    start = int(parts[0]) if parts[0] else 0
+    stop = int(parts[1])
+    step = int(parts[2]) if len(parts) == 3 and parts[2] else 1
+    return list(range(start, stop, step))
+
+
+def parse_df_index_token(value):
+    if isinstance(value, np.integer):
+        return [int(value)]
+    if isinstance(value, int):
+        return [value]
+    if isinstance(value, range):
+        return list(value)
+    if isinstance(value, str):
+        value = value.strip()
+        if not value:
+            raise ValueError("df-index value must not be empty")
+
+        range_values = parse_range_expression(value)
+        if range_values is not None:
+            return range_values
+
+        if value[0] in "[({":
+            try:
+                return parse_df_index_token(ast.literal_eval(value))
+            except (SyntaxError, ValueError) as exc:
+                raise ValueError(f"Invalid df-index iterable expression: {value!r}") from exc
+
+        if "," in value:
+            values = []
+            for part in value.split(","):
+                values.extend(parse_df_index_token(part))
+            return values
+
+        if ":" in value:
+            return parse_slice_expression(value)
+
+        return [int(value)]
+
+    try:
+        iterator = iter(value)
+    except TypeError as exc:
+        raise TypeError(f"df-index must be an int, string, range, or iterable; got {type(value).__name__}") from exc
+
+    values = []
+    for item in iterator:
+        values.extend(parse_df_index_token(item))
+    return values
+
+
+def normalize_df_indices(value):
+    values = parse_df_index_token(value)
+    if not values:
+        raise ValueError("At least one df-index must be provided")
+
+    result = []
+    seen = set()
+    for df_index in values:
+        if df_index in seen:
+            continue
+        result.append(df_index)
+        seen.add(df_index)
+
+    return result
+
+
+def format_cp_filename(cp_filename_template, df_index):
+    try:
+        return cp_filename_template.format(df_index=df_index)
+    except KeyError as exc:
+        raise ValueError(
+            f"Unsupported placeholder {{{exc.args[0]}}} in cp filename template: {cp_filename_template!r}"
+        ) from exc
 
 
 def load_change_points(cp_filename):
@@ -204,6 +308,19 @@ def predict_positive_probability(model, X):
     return np.asarray(model.predict(X), dtype=float)
 
 
+def false_positive_rate(y_true, y_pred):
+    y_true = np.asarray(y_true, dtype=int)
+    y_pred = np.asarray(y_pred, dtype=int)
+
+    negative_mask = y_true == 0
+    negative_count = int(negative_mask.sum())
+    if negative_count == 0:
+        return np.nan
+
+    false_positives = int(np.sum(negative_mask & (y_pred == 1)))
+    return false_positives / negative_count
+
+
 def calc_metrics(y_true, y_prob, threshold=POSITIVE_THRESHOLD):
     y_pred = (y_prob >= threshold).astype(int)
 
@@ -221,6 +338,7 @@ def calc_metrics(y_true, y_prob, threshold=POSITIVE_THRESHOLD):
         "accuracy": accuracy_score(y_true, y_pred),
         "recall": recall_score(y_true, y_pred, zero_division=0),
         "precision": precision_score(y_true, y_pred, zero_division=0),
+        "fpr": false_positive_rate(y_true, y_pred),
     }
 
 
@@ -311,44 +429,31 @@ def to_jsonable(value):
     return value
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--model", choices=["catboost", "logreg", "xgboost", "lightgbm"], default="logreg")
-    parser.add_argument("--cp-filename", type=str, default=CP_FILENAME)
-    parser.add_argument("--df-index", type=int, default=DF_INDEX)
-    parser.add_argument("--lags", type=int, default=5)
-    parser.add_argument("--k-folds", type=int, default=5)
-    parser.add_argument("--excluded-features", type=str, nargs="*", default=EXCLUDED_FEATURES)
-    parser.add_argument("--catboost-best-params-file", type=str, default=CATBOOST_BEST_PARAMS_FILENAME)
-    args = parser.parse_args()
+def resolve_df_indices(raw_df_index, cp_filename):
+    if raw_df_index is not None:
+        return normalize_df_indices(raw_df_index)
+    if cp_filename and "{df_index" not in cp_filename:
+        return [infer_df_index(cp_filename)]
+    return normalize_df_indices(DF_INDEX)
 
-    out_dir = Path(__file__).resolve().parent / "out"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    run_id = next_run_id(out_dir)
-    run_name = f"{args.model}_classification_{run_id:04d}"
-    run_dir = out_dir / run_name
-    run_dir.mkdir(parents=True, exist_ok=True)
-    setup_logger(out_dir, run_id)
 
-    change_points, cp_path = load_change_points(args.cp_filename)
-    df_index = args.df_index if args.df_index is not None else infer_df_index(args.cp_filename)
+def run_for_df_index(
+    args,
+    out_dir,
+    run_id,
+    run_dir,
+    dataframes,
+    df_index,
+    cp_filename,
+    multiple_df_indices,
+):
+    change_points, cp_path = load_change_points(cp_filename)
     catboost_params = None
     catboost_best_entry = None
     catboost_best_params_path = None
+    model_dir = run_dir / f"df_{df_index}" if multiple_df_indices else run_dir
 
-    logger.info("Start baseline_train_classification")
-    logger.info(
-        "run_id={} run_name={} model={} target_name={} h={} lags={} k_folds={} df_index={} cp_file={}",
-        run_id,
-        run_name,
-        args.model,
-        TARGET_NAME,
-        H,
-        args.lags,
-        args.k_folds,
-        df_index,
-        cp_path,
-    )
+    logger.info("Start df_index={} cp_file={}", df_index, cp_path)
 
     if args.model == "catboost":
         catboost_best_params_path = resolve_catboost_best_params_path(args.catboost_best_params_file, out_dir)
@@ -362,25 +467,26 @@ def main():
             catboost_best_entry.get("threshold"),
         )
 
-    dataframes = load_data()
     df = calculate_returns(dataframes[df_index])
     df = add_cp_target(df, change_points)
     dataset = Data(df, lags=args.lags, target_name=TARGET_NAME, h=H)
     excluded_applied, excluded_missing = exclude_features(dataset, args.excluded_features)
     base_model = make_model(args.model, catboost_params=catboost_params)
 
-    logger.info("Excluded features requested ({}): {}", len(args.excluded_features), args.excluded_features)
-    logger.info("Excluded features applied ({}): {}", len(excluded_applied), excluded_applied)
+    logger.info("df_index={} excluded features requested ({}): {}", df_index, len(args.excluded_features), args.excluded_features)
+    logger.info("df_index={} excluded features applied ({}): {}", df_index, len(excluded_applied), excluded_applied)
     if excluded_missing:
-        logger.warning("Excluded features not found ({}): {}", len(excluded_missing), excluded_missing)
-    logger.info("Used features ({}): {}", len(dataset.available_features), dataset.available_features)
+        logger.warning("df_index={} excluded features not found ({}): {}", df_index, len(excluded_missing), excluded_missing)
+    logger.info("df_index={} used features ({}): {}", df_index, len(dataset.available_features), dataset.available_features)
     logger.info(
-        "Target positives: {} / {}",
+        "df_index={} target positives: {} / {}",
+        df_index,
         int(dataset.data[TARGET_NAME].sum()),
         len(dataset.data),
     )
     logger.info(
-        "Rows where target shift is possible: {} / {}",
+        "df_index={} rows where target shift is possible: {} / {}",
+        df_index,
         int(dataset.data["can_cp"].sum()),
         len(dataset.data),
     )
@@ -408,7 +514,8 @@ def main():
         train_start, train_end = subset_index_bounds(train_data, train_mask)
         test_start, test_end = subset_index_bounds(test_data, test_mask)
         logger.info(
-            "fold={} train_index_start={} train_index_end={} test_index_start={} test_index_end={}",
+            "df_index={} fold={} train_index_start={} train_index_end={} test_index_start={} test_index_end={}",
+            df_index,
             fold_id,
             train_start,
             train_end,
@@ -417,7 +524,11 @@ def main():
         )
 
         if X_train.size == 0 or X_test.size == 0:
-            logger.warning("fold={} skipped because train or test is empty after finite-value filtering", fold_id)
+            logger.warning(
+                "df_index={} fold={} skipped because train or test is empty after finite-value filtering",
+                df_index,
+                fold_id,
+            )
             continue
 
         if np.unique(y_train).size < 2:
@@ -426,8 +537,8 @@ def main():
             model = clone(base_model)
 
         model.fit(X_train, y_train)
-        model_path = save_model(model, run_dir, fold_id, args.model)
-        logger.info("fold={} saved_model={}", fold_id, model_path)
+        model_path = save_model(model, model_dir, fold_id, args.model)
+        logger.info("df_index={} fold={} saved_model={}", df_index, fold_id, model_path)
         y_prob = predict_positive_probability(model, X_test)
         y_prob = np.where(test_can_cp, y_prob, 0.0)
         y_naive_prob = np.zeros_like(y_test, dtype=float)
@@ -446,7 +557,11 @@ def main():
         )
 
         if not np.any(test_can_cp):
-            logger.warning("fold={} has no test rows where target shift is possible; metrics skipped", fold_id)
+            logger.warning(
+                "df_index={} fold={} has no test rows where target shift is possible; metrics skipped",
+                df_index,
+                fold_id,
+            )
             continue
 
         model_metrics = calc_metrics(y_test[test_can_cp], y_prob[test_can_cp])
@@ -456,7 +571,11 @@ def main():
         rows.append({"fold": fold_id, "model": "naive", **naive_metrics})
 
         logger.info(
-            "fold={} model={} roc_auc={} pr_auc={} f1={:.8f} accuracy={:.8f} recall={:.8f} precision={:.8f}",
+            (
+                "df_index={} fold={} model={} roc_auc={} pr_auc={} f1={:.8f} accuracy={:.8f} "
+                "recall={:.8f} precision={:.8f} fpr={:.8f}"
+            ),
+            df_index,
             fold_id,
             args.model,
             f"{model_metrics['roc_auc']:.8f}" if np.isfinite(model_metrics["roc_auc"]) else "nan",
@@ -465,9 +584,14 @@ def main():
             model_metrics["accuracy"],
             model_metrics["recall"],
             model_metrics["precision"],
+            model_metrics["fpr"],
         )
         logger.info(
-            "fold={} model=naive roc_auc={} pr_auc={} f1={:.8f} accuracy={:.8f} recall={:.8f} precision={:.8f}",
+            (
+                "df_index={} fold={} model=naive roc_auc={} pr_auc={} f1={:.8f} accuracy={:.8f} "
+                "recall={:.8f} precision={:.8f} fpr={:.8f}"
+            ),
+            df_index,
             fold_id,
             f"{naive_metrics['roc_auc']:.8f}" if np.isfinite(naive_metrics["roc_auc"]) else "nan",
             f"{naive_metrics['pr_auc']:.8f}" if np.isfinite(naive_metrics["pr_auc"]) else "nan",
@@ -475,13 +599,14 @@ def main():
             naive_metrics["accuracy"],
             naive_metrics["recall"],
             naive_metrics["precision"],
+            naive_metrics["fpr"],
         )
 
     if not rows:
-        raise RuntimeError("No folds were evaluated")
+        raise RuntimeError(f"No folds were evaluated for df_index={df_index}")
 
     if not oof_y_true:
-        raise RuntimeError("No out-of-fold rows where target shift is possible")
+        raise RuntimeError(f"No out-of-fold rows where target shift is possible for df_index={df_index}")
 
     y_true_oof = np.concatenate(oof_y_true)
     y_prob_oof = np.concatenate(oof_y_prob)
@@ -489,31 +614,41 @@ def main():
     tuned_metrics = calc_metrics(y_true_oof, y_prob_oof, threshold=threshold_tuner.threshold_)
     rows.append({"fold": "oof", "model": f"{args.model}_tuned", **tuned_metrics})
     logger.info(
-        "Tuned threshold={} tuned_f1={:.8f} tuned_roc_auc={} tuned_pr_auc={}",
+        "df_index={} tuned threshold={} tuned_f1={:.8f} tuned_roc_auc={} tuned_pr_auc={} tuned_fpr={:.8f}",
+        df_index,
         f"{threshold_tuner.threshold_:.6f}",
         tuned_metrics["f1"],
         f"{tuned_metrics['roc_auc']:.8f}" if np.isfinite(tuned_metrics["roc_auc"]) else "nan",
         f"{tuned_metrics['pr_auc']:.8f}" if np.isfinite(tuned_metrics["pr_auc"]) else "nan",
+        tuned_metrics["fpr"],
     )
 
     fold_metrics = pd.DataFrame(rows)
-    metric_names = ["roc_auc", "pr_auc", "f1", "accuracy", "recall", "precision"]
+    metric_names = ["roc_auc", "pr_auc", "f1", "accuracy", "recall", "precision", "fpr"]
     result = fold_metrics.groupby("model")[metric_names].mean().reset_index()
     result = result.sort_values(["pr_auc", "roc_auc", "f1"], ascending=[False, False, False]).reset_index(drop=True)
 
-    result_path = out_dir / f"{args.model}_train_classification_metrics.csv"
-    numbered_result_path = out_dir / f"{args.model}_train_classification_metrics_{run_id:04d}.csv"
+    if multiple_df_indices:
+        result_path = out_dir / f"{args.model}_train_classification_metrics_df_{df_index}.csv"
+        numbered_result_path = out_dir / f"{args.model}_train_classification_metrics_df_{df_index}_{run_id:04d}.csv"
+        predictions_path = out_dir / f"{args.model}_train_classification_predictions_df_{df_index}_{run_id:04d}.csv"
+    else:
+        result_path = out_dir / f"{args.model}_train_classification_metrics.csv"
+        numbered_result_path = out_dir / f"{args.model}_train_classification_metrics_{run_id:04d}.csv"
+        predictions_path = out_dir / f"{args.model}_train_classification_predictions_{run_id:04d}.csv"
+
     result.to_csv(result_path, index=False)
     result.to_csv(numbered_result_path, index=False)
 
     predictions = pd.concat(prediction_frames, axis=0, ignore_index=True)
-    predictions_path = out_dir / f"{args.model}_train_classification_predictions_{run_id:04d}.csv"
     predictions.to_csv(predictions_path, index=False)
 
-    threshold_path = run_dir / "threshold.json"
+    threshold_path = model_dir / "threshold.json"
     with threshold_path.open("w", encoding="utf-8") as f:
         json.dump(
             {
+                "df_index": to_jsonable(df_index),
+                "cp_file": str(cp_path),
                 "threshold": to_jsonable(threshold_tuner.threshold_),
                 "best_f1": to_jsonable(threshold_tuner.best_score_),
                 "metrics": to_jsonable(tuned_metrics),
@@ -533,12 +668,83 @@ def main():
             indent=2,
         )
 
-    logger.info("Final metrics:\n{}", result)
-    logger.info("Saved final table to {}", result_path)
-    logger.info("Saved numbered final table to {}", numbered_result_path)
-    logger.info("Saved test-fold predictions to {}", predictions_path)
-    logger.info("Saved fold models to {}", run_dir)
-    logger.info("Saved tuned threshold to {}", threshold_path)
+    logger.info("df_index={} final metrics:\n{}", df_index, result)
+    logger.info("df_index={} saved final table to {}", df_index, result_path)
+    logger.info("df_index={} saved numbered final table to {}", df_index, numbered_result_path)
+    logger.info("df_index={} saved test-fold predictions to {}", df_index, predictions_path)
+    logger.info("df_index={} saved fold models to {}", df_index, model_dir)
+    logger.info("df_index={} saved tuned threshold to {}", df_index, threshold_path)
+
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--model", choices=["catboost", "logreg", "xgboost", "lightgbm"], default="logreg")
+    parser.add_argument("--cp-filename-template", type=str, default=CP_FILENAME)
+    parser.add_argument("--cp-filename", type=str, default=None)
+    parser.add_argument("--df-index", nargs="*", default=None)
+    parser.add_argument("--lags", type=int, default=5)
+    parser.add_argument("--k-folds", type=int, default=5)
+    parser.add_argument("--excluded-features", type=str, nargs="*", default=EXCLUDED_FEATURES)
+    parser.add_argument("--catboost-best-params-file", type=str, default=CATBOOST_BEST_PARAMS_FILENAME)
+    args = parser.parse_args()
+
+    cp_filename_template = args.cp_filename if args.cp_filename is not None else args.cp_filename_template
+    df_indices = resolve_df_indices(args.df_index, args.cp_filename)
+    if len(df_indices) > 1 and "{df_index" not in cp_filename_template:
+        raise ValueError("Multiple df-index values require a cp filename template with {df_index}")
+
+    out_dir = Path(__file__).resolve().parent / "out"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    run_id = next_run_id(out_dir)
+    run_name = f"{args.model}_classification_{run_id:04d}"
+    run_dir = out_dir / run_name
+    run_dir.mkdir(parents=True, exist_ok=True)
+    setup_logger(out_dir, run_id)
+
+    logger.info("Start baseline_train_classification")
+    logger.info(
+        "run_id={} run_name={} model={} target_name={} h={} lags={} k_folds={} df_indices={} cp_filename_template={}",
+        run_id,
+        run_name,
+        args.model,
+        TARGET_NAME,
+        H,
+        args.lags,
+        args.k_folds,
+        df_indices,
+        cp_filename_template,
+    )
+
+    dataframes = load_data()
+    multiple_df_indices = len(df_indices) > 1
+    combined_results = []
+
+    for df_index in df_indices:
+        cp_filename = format_cp_filename(cp_filename_template, df_index)
+        result = run_for_df_index(
+            args=args,
+            out_dir=out_dir,
+            run_id=run_id,
+            run_dir=run_dir,
+            dataframes=dataframes,
+            df_index=df_index,
+            cp_filename=cp_filename,
+            multiple_df_indices=multiple_df_indices,
+        )
+        result_with_df = result.copy()
+        result_with_df.insert(0, "df_index", df_index)
+        combined_results.append(result_with_df)
+
+    if multiple_df_indices:
+        combined_result = pd.concat(combined_results, axis=0, ignore_index=True)
+        result_path = out_dir / f"{args.model}_train_classification_metrics.csv"
+        numbered_result_path = out_dir / f"{args.model}_train_classification_metrics_{run_id:04d}.csv"
+        combined_result.to_csv(result_path, index=False)
+        combined_result.to_csv(numbered_result_path, index=False)
+        logger.info("Saved combined final table to {}", result_path)
+        logger.info("Saved numbered combined final table to {}", numbered_result_path)
 
 
 if __name__ == "__main__":
