@@ -18,7 +18,7 @@ from utils.utils import ThresholdTuner, calculate_returns, load_data
 
 
 CP_FILENAME_TEMPLATE = "HFT_cp_{df_index}_1000_0.0001.npy"
-DF_INDEX = [0]
+DF_INDEX = range(16)
 TARGET_NAME = "cp"
 H = 1
 MIN_SEGMENT = 5
@@ -34,7 +34,7 @@ EXCLUDED_FEATURES = [
 ]
 
 PARAM_GRID = {
-    "iterations": [200, 500, 700, 1000],
+    "iterations": [200, 250, 300, 500, 700, 800, 1000],
     "learning_rate": [0.03, 0.05],
     "depth": [4, 6],
     "l2_leaf_reg": [3.0, 10.0],
