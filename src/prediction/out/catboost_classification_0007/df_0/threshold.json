@@ -1,0 +1,29 @@
+{
+  "df_index": 0,
+  "cp_file": "/home/nikita/git/structural_breaks/out/HFT_cp_0_1000_0.0001.npy",
+  "threshold": 0.392,
+  "best_f1": 0.24373956594323873,
+  "metrics": {
+    "roc_auc": 0.8435010212680865,
+    "pr_auc": 0.17554480110847942,
+    "f1": 0.24373956594323873,
+    "accuracy": 0.9807863595877339,
+    "recall": 0.30416666666666664,
+    "precision": 0.20334261838440112,
+    "fpr": 0.012255217037322706
+  },
+  "catboost_best_params_file": "/home/nikita/git/structural_breaks/src/prediction/out/catboost_classifier_tuning_best_by_df_0002.json",
+  "catboost_params": {
+    "iterations": 200,
+    "learning_rate": 0.05,
+    "depth": 4,
+    "l2_leaf_reg": 10.0,
+    "auto_class_weights": "SqrtBalanced"
+  },
+  "catboost_tuning_metadata": {
+    "threshold": 0.482,
+    "f1": 0.27308192457737324,
+    "positive_rate": 0.006266937669376694,
+    "target_positive_rate": 0.004587285456187896
+  }
+}
