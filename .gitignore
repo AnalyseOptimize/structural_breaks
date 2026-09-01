@@ -1,0 +1,7 @@
+src/forecasting/out
+logs
+src/prediction/out
+*.csv
+*.pdf
+src/notebooks/figs
+.venv

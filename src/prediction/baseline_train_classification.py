@@ -9,8 +9,7 @@ import joblib
 import numpy as np
 import pandas as pd
 from loguru import logger
-from sklearn.base import clone
-from sklearn.dummy import DummyClassifier
+from sklearn.base import BaseEstimator, ClassifierMixin, clone
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, average_precision_score, f1_score, precision_score, recall_score, roc_auc_score
 
@@ -43,6 +42,68 @@ EXCLUDED_FEATURES = [
     "g",
     "d"
 ]
+
+
+class ConstantZeroClassifier(BaseEstimator, ClassifierMixin):
+    def fit(self, X, y):
+        self.classes_ = np.array([0, 1], dtype=int)
+        return self
+
+    def predict_proba(self, X):
+        X = np.asarray(X)
+        probabilities = np.zeros((X.shape[0], 2), dtype=float)
+        probabilities[:, 0] = 1.0
+        return probabilities
+
+    def predict(self, X):
+        return np.zeros(np.asarray(X).shape[0], dtype=int)
+
+
+class HourShiftNaiveClassifier(BaseEstimator, ClassifierMixin):
+    def __init__(self, hour_feature_index):
+        self.hour_feature_index = hour_feature_index
+
+    def fit(self, X, y):
+        X = np.asarray(X)
+        y = np.asarray(y, dtype=int)
+        if X.ndim != 2:
+            raise ValueError("X must be a two-dimensional array")
+        if not 0 <= self.hour_feature_index < X.shape[1]:
+            raise ValueError("hour_feature_index is out of bounds for X")
+
+        hours = X[:, self.hour_feature_index]
+        positive_mask = y == 1
+        positive_count = int(positive_mask.sum())
+        self.classes_ = np.array([0, 1], dtype=int)
+        self.default_probability_ = 0.0
+
+        if positive_count == 0:
+            self.hour_probabilities_ = {}
+            return self
+
+        self.hour_probabilities_ = {
+            float(hour): float(np.sum(positive_mask & (hours == hour)) / positive_count)
+            for hour in np.unique(hours)
+        }
+        return self
+
+    def predict_proba(self, X):
+        X = np.asarray(X)
+        if X.ndim != 2:
+            raise ValueError("X must be a two-dimensional array")
+        hours = X[:, self.hour_feature_index]
+        positive_probabilities = np.array(
+            [
+                self.hour_probabilities_.get(float(hour), self.default_probability_)
+                for hour in hours
+            ],
+            dtype=float,
+        )
+        positive_probabilities = np.clip(positive_probabilities, 0.0, 1.0)
+        return np.column_stack([1.0 - positive_probabilities, positive_probabilities])
+
+    def predict(self, X):
+        return (self.predict_proba(X)[:, 1] >= POSITIVE_THRESHOLD).astype(int)
 
 
 def infer_df_index(cp_filename):
@@ -233,9 +294,18 @@ def add_cp_target(df, change_points):
     return df
 
 
-def make_model(model_name, catboost_params=None):
+def make_model(model_name, catboost_params=None, feature_names=None):
     if model_name == "logreg":
         return LogisticRegression(max_iter=1000, class_weight="balanced", random_state=42)
+
+    if model_name == "constant":
+        return ConstantZeroClassifier()
+
+    if model_name == "naive":
+        feature_names = list(feature_names or [])
+        if "hour" not in feature_names:
+            raise ValueError("Naive hour-based model requires the 'hour' feature")
+        return HourShiftNaiveClassifier(hour_feature_index=feature_names.index("hour"))
 
     if model_name == "catboost":
         from catboost import CatBoostClassifier
@@ -280,6 +350,10 @@ def make_model(model_name, catboost_params=None):
         )
 
     raise ValueError(f"Unknown model: {model_name}")
+
+
+def can_fit_single_class(model_name):
+    return model_name in {"constant", "naive"}
 
 
 def subset_to_numpy(subset):
@@ -473,7 +547,7 @@ def run_for_df_index(
     df = add_cp_target(df, change_points)
     dataset = Data(df, lags=args.lags, target_name=TARGET_NAME, h=H)
     excluded_applied, excluded_missing = exclude_features(dataset, args.excluded_features)
-    base_model = make_model(args.model, catboost_params=catboost_params)
+    base_model = make_model(args.model, catboost_params=catboost_params, feature_names=dataset.available_features)
 
     logger.info("df_index={} excluded features requested ({}): {}", df_index, len(args.excluded_features), args.excluded_features)
     logger.info("df_index={} excluded features applied ({}): {}", df_index, len(excluded_applied), excluded_applied)
@@ -533,8 +607,8 @@ def run_for_df_index(
             )
             continue
 
-        if np.unique(y_train).size < 2:
-            model = DummyClassifier(strategy="constant", constant=0)
+        if np.unique(y_train).size < 2 and not can_fit_single_class(args.model):
+            model = ConstantZeroClassifier()
         else:
             model = clone(base_model)
 
@@ -543,7 +617,9 @@ def run_for_df_index(
         logger.info("df_index={} fold={} saved_model={}", df_index, fold_id, model_path)
         y_prob = predict_positive_probability(model, X_test)
         y_prob = np.where(test_can_cp, y_prob, 0.0)
-        y_naive_prob = np.zeros_like(y_test, dtype=float)
+        constant_model = ConstantZeroClassifier().fit(X_train, y_train)
+        y_constant_prob = predict_positive_probability(constant_model, X_test)
+        y_constant_prob = np.where(test_can_cp, y_constant_prob, 0.0)
         oof_y_true.append(y_test[test_can_cp])
         oof_y_prob.append(y_prob[test_can_cp])
         metadata = test_metadata(dataset, test_data, test_mask)
@@ -567,10 +643,11 @@ def run_for_df_index(
             continue
 
         model_metrics = calc_metrics(y_test[test_can_cp], y_prob[test_can_cp])
-        naive_metrics = calc_metrics(y_test[test_can_cp], y_naive_prob[test_can_cp])
+        constant_metrics = calc_metrics(y_test[test_can_cp], y_constant_prob[test_can_cp])
 
         rows.append({"fold": fold_id, "model": args.model, **model_metrics})
-        rows.append({"fold": fold_id, "model": "naive", **naive_metrics})
+        if args.model != "constant":
+            rows.append({"fold": fold_id, "model": "constant", **constant_metrics})
 
         logger.info(
             (
@@ -588,21 +665,22 @@ def run_for_df_index(
             model_metrics["precision"],
             model_metrics["fpr"],
         )
-        logger.info(
-            (
-                "df_index={} fold={} model=naive roc_auc={} pr_auc={} f1={:.8f} accuracy={:.8f} "
-                "recall={:.8f} precision={:.8f} fpr={:.8f}"
-            ),
-            df_index,
-            fold_id,
-            f"{naive_metrics['roc_auc']:.8f}" if np.isfinite(naive_metrics["roc_auc"]) else "nan",
-            f"{naive_metrics['pr_auc']:.8f}" if np.isfinite(naive_metrics["pr_auc"]) else "nan",
-            naive_metrics["f1"],
-            naive_metrics["accuracy"],
-            naive_metrics["recall"],
-            naive_metrics["precision"],
-            naive_metrics["fpr"],
-        )
+        if args.model != "constant":
+            logger.info(
+                (
+                    "df_index={} fold={} model=constant roc_auc={} pr_auc={} f1={:.8f} accuracy={:.8f} "
+                    "recall={:.8f} precision={:.8f} fpr={:.8f}"
+                ),
+                df_index,
+                fold_id,
+                f"{constant_metrics['roc_auc']:.8f}" if np.isfinite(constant_metrics["roc_auc"]) else "nan",
+                f"{constant_metrics['pr_auc']:.8f}" if np.isfinite(constant_metrics["pr_auc"]) else "nan",
+                constant_metrics["f1"],
+                constant_metrics["accuracy"],
+                constant_metrics["recall"],
+                constant_metrics["precision"],
+                constant_metrics["fpr"],
+            )
 
     if not rows:
         raise RuntimeError(f"No folds were evaluated for df_index={df_index}")
@@ -682,7 +760,7 @@ def run_for_df_index(
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--model", choices=["catboost", "logreg", "xgboost", "lightgbm"], default="logreg")
+    parser.add_argument("--model", choices=["catboost", "logreg", "xgboost", "lightgbm", "naive", "constant"], default="logreg")
     parser.add_argument("--cp-filename-template", type=str, default=CP_FILENAME)
     parser.add_argument("--cp-filename", type=str, default=None)
     parser.add_argument("--df-index", nargs="*", default=None)
