@@ -8,6 +8,13 @@ from .evaluation import assert_oracle_forecast_identity
 from .models import assert_positive_finite, assert_probability_rows, mixture_forecast, oracle_probabilities
 from .splits import ExpandingWindowSplit, assert_no_information_overlap
 from .targets import assert_target_boundary_rules
+from .thresholding import (
+    assert_threshold_extremes,
+    assert_thresholded_forecast_consistency,
+    break_probability,
+    select_qlike_threshold,
+    thresholded_mixture_forecast,
+)
 
 
 def run_unit_assertions() -> None:
@@ -25,6 +32,27 @@ def run_unit_assertions() -> None:
     )
     pred = mixture_forecast(probabilities, mu)
     assert_positive_finite(pred, "synthetic mixture forecast")
+    thresholded = thresholded_mixture_forecast(probabilities, mu, threshold=0.25)
+    frame_threshold = pd.DataFrame(
+        {
+            "break_probability": break_probability(probabilities),
+            "qlike_threshold": 0.25,
+            "forecast_predictive_raw": pred,
+            "forecast_no_qualifying_break": mu[DIRECTION_MU_COLUMNS[0]].to_numpy(dtype=float),
+            "forecast_predictive_qlike": thresholded,
+        }
+    )
+    assert_thresholded_forecast_consistency(frame_threshold)
+    assert_threshold_extremes()
+    threshold, curve = select_qlike_threshold(
+        actual_v=np.array([2.0, 2.5]),
+        probabilities=probabilities,
+        mu_frame=mu,
+        threshold_grid=np.linspace(0.0, 1.0, 201),
+        epsilon=1e-12,
+    )
+    assert 0.0 <= threshold <= 1.0
+    assert {"threshold", "validation_qlike", "warning_share"}.issubset(curve.columns)
 
     oracle = oracle_probabilities(np.array([-1, 1]))
     oracle_pred = mixture_forecast(oracle, mu)
@@ -51,4 +79,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

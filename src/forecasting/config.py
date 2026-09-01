@@ -13,6 +13,8 @@ DEFAULT_LATE_BREAK_BUFFER = 2
 DEFAULT_LAGS = 5
 DEFAULT_N_SPLITS = 5
 DEFAULT_SEED = 42
+DEFAULT_THRESHOLD_GRID_SIZE = 201
+DEFAULT_THRESHOLD_VALIDATION_FRACTION = 0.2
 
 REGIME_NAMES = {
     0: "background",
@@ -73,9 +75,11 @@ class ForecastingConfig:
     max_rows: int | None = None
     save_models: bool = True
     make_plots: bool = True
+    threshold_objective: str = "qlike"
+    threshold_grid_size: int = DEFAULT_THRESHOLD_GRID_SIZE
+    threshold_validation_fraction: float = DEFAULT_THRESHOLD_VALIDATION_FRACTION
 
     def to_jsonable(self) -> dict[str, object]:
         data = asdict(self)
         data["out_dir"] = str(self.out_dir)
         return data
-

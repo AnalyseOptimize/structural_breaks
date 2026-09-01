@@ -9,6 +9,8 @@ Run the full experiment from the repository root:
 python -m src.forecasting.run_forecasting \
     --horizons 5 15 30 \
     --late-break-buffer 2 \
+    --threshold-objective qlike \
+    --threshold-grid-size 201 \
     --n-splits 5 \
     --seed 42
 ```
@@ -29,14 +31,21 @@ In this repository's local environment the same command can be run as
 Outputs are written under `src/forecasting/out/forecasting_XXXX/`:
 
 - `config.json`
-- `gmm_segment_regimes.csv`
-- `test_predictions.csv`
-- `classification_metrics.csv`
-- `volatility_forecast_metrics.csv`
-- `benchmark_comparison.csv`
-- `confusion_matrices.csv`
+- `tables/gmm_segment_regimes.csv`
+- `tables/test_predictions.csv`
+- `tables/classification_metrics.csv`
+- `tables/volatility_forecast_metrics.csv`
+- `tables/benchmark_comparison.csv`
+- `tables/confusion_matrices.csv`
+- `tables/qlike_thresholds.csv`
+- `tables/threshold_curves.csv`
+- `tables/model_comparison.csv`
+- `tables/model_comparison_summary.csv`
 - `models/`
 - `plots/`
+
+Compatibility copies of the original core tables are also written at the run
+directory root.
 
 The pipeline reuses the existing data loading, trading-period filtering,
 return calculation, technical features, HFT change-point files, and
@@ -44,3 +53,21 @@ expanding-window validation style. The forecasting split uses an embargo of
 `max_lag + h`; each fold refits the GMM scaler, GMM, direction classifier,
 conditional volatility regressor, and direct regressor using only training
 information.
+
+For each `ticker x h x outer fold`, the pipeline takes the chronological tail
+of the outer training window as an internal validation window. It fits temporary
+inner models on the earlier training part, predicts validation probabilities
+and conditional forecasts, then chooses the largest threshold tied for minimum
+validation QLIKE on `np.linspace(0, 1, 201)` by default. Outer test targets are
+not used in threshold selection.
+
+The saved predictions keep both forecasts:
+
+- `PredictiveRaw`: the original soft mixture
+- `PredictiveQLIKE`: `mu_0` when `p_down + p_up <= c`, otherwise the original
+  soft mixture
+
+Volatility metrics are stored in long format with `aggregation_level`, `ticker`,
+`h`, `d`, `fold`, `z_class`, `break_eval_group`, `model`, `n`, `qlike`, `mae`,
+`rmse`, `log_mae`, `log_rmse`, and `bias`. Non-applicable dimensions use
+`all`; empty required event/class groups keep `n=0` and `NaN` metrics.
