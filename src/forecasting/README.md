@@ -1,7 +1,7 @@
 # Break-Aware Volatility Forecasting
 
 This package implements a walk-forward forecasting pipeline for future mean
-bipower variation conditional on structural-break direction.
+bipower variation using structural-break direction probabilities.
 
 Run the full experiment from the repository root:
 
@@ -51,21 +51,23 @@ The pipeline reuses the existing data loading, trading-period filtering,
 return calculation, technical features, HFT change-point files, and
 expanding-window validation style. The forecasting split uses an embargo of
 `max_lag + h`; each fold refits the GMM scaler, GMM, direction classifier,
-conditional volatility regressor, and direct regressor using only training
-information.
+probability-augmented volatility regressor, and direct regressor using only
+training information. The volatility regressor is a single model whose inputs
+are the original forecasting features plus the classifier probabilities for
+downward break, no qualifying break, and upward break.
 
 For each `ticker x h x outer fold`, the pipeline takes the chronological tail
 of the outer training window as an internal validation window. It fits temporary
 inner models on the earlier training part, predicts validation probabilities
-and conditional forecasts, then chooses the largest threshold tied for minimum
-validation QLIKE on `np.linspace(0, 1, 201)` by default. Outer test targets are
-not used in threshold selection.
+and probability-augmented forecasts, then chooses the largest threshold tied
+for minimum validation QLIKE on `np.linspace(0, 1, 201)` by default. Outer test
+targets are not used in threshold selection.
 
 The saved predictions keep both forecasts:
 
-- `PredictiveRaw`: the original soft mixture
-- `PredictiveQLIKE`: `mu_0` when `p_down + p_up <= c`, otherwise the original
-  soft mixture
+- `PredictiveRaw`: the single regressor evaluated with classifier probabilities
+- `PredictiveQLIKE`: the same regressor evaluated with a no-break probability
+  vector when `p_down + p_up <= c`, otherwise `PredictiveRaw`
 
 Volatility metrics are stored in long format with `aggregation_level`, `ticker`,
 `h`, `d`, `fold`, `z_class`, `break_eval_group`, `model`, `n`, `qlike`, `mae`,

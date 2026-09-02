@@ -5,7 +5,13 @@ import pandas as pd
 
 from .config import DIRECTION_MU_COLUMNS
 from .evaluation import assert_oracle_forecast_identity
-from .models import assert_positive_finite, assert_probability_rows, mixture_forecast, oracle_probabilities
+from .models import (
+    ProbabilityAugmentedVolatilityRegressor,
+    assert_positive_finite,
+    assert_probability_rows,
+    mixture_forecast,
+    oracle_probabilities,
+)
 from .splits import ExpandingWindowSplit, assert_no_information_overlap
 from .targets import assert_target_boundary_rules
 from .thresholding import (
@@ -22,6 +28,16 @@ def run_unit_assertions() -> None:
 
     probabilities = np.array([[0.2, 0.5, 0.3], [0.0, 1.0, 0.0]], dtype=float)
     assert_probability_rows(probabilities)
+    features = pd.DataFrame({"feature_a": [10.0, 20.0], "feature_b": [1.0, 2.0]})
+    augmented = ProbabilityAugmentedVolatilityRegressor._with_probabilities(features, probabilities)
+    assert list(augmented.columns) == [
+        "feature_a",
+        "feature_b",
+        "prob_downward_break",
+        "prob_no_qualifying_break",
+        "prob_upward_break",
+    ]
+    np.testing.assert_allclose(augmented.iloc[:, -3:].to_numpy(dtype=float), probabilities)
 
     mu = pd.DataFrame(
         {

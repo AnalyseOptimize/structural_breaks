@@ -27,7 +27,6 @@ from .config import (
     DEFAULT_SEED,
     DEFAULT_THRESHOLD_GRID_SIZE,
     DEFAULT_THRESHOLD_VALIDATION_FRACTION,
-    DIRECTION_MU_COLUMNS,
     EXCLUDED_FEATURES,
     CatBoostParams,
     ForecastingConfig,
@@ -42,18 +41,16 @@ from .evaluation import (
     qlike,
     assert_metric_observation_counts,
     volatility_metrics,
-    assert_oracle_forecast_identity,
 )
 from .models import (
     CatBoostDirectionClassifier,
-    ConditionalVolatilityRegressor,
+    ProbabilityAugmentedVolatilityRegressor,
     ConstantDirectionModel,
     DirectVolatilityRegressor,
     SeasonalDirectionModel,
     assert_positive_finite,
     assert_probability_rows,
     finite_feature_mask,
-    mixture_forecast,
     oracle_probabilities,
     probabilities_to_frame,
 )
@@ -65,8 +62,6 @@ from .targets import build_directional_target, validate_horizon_and_buffer
 from .thresholding import (
     assert_thresholded_forecast_consistency,
     break_probability,
-    select_qlike_threshold,
-    thresholded_mixture_forecast,
 )
 
 
@@ -213,6 +208,10 @@ def _threshold_grid(config: ForecastingConfig) -> np.ndarray:
     return np.linspace(0.0, 1.0, config.threshold_grid_size)
 
 
+def _no_break_probabilities(n_rows: int) -> np.ndarray:
+    return oracle_probabilities(np.zeros(n_rows, dtype=int))
+
+
 def _choose_threshold(
     *,
     train: pd.DataFrame,
@@ -237,27 +236,40 @@ def _choose_threshold(
     validation_probabilities = inner_classifier.predict_proba(x_validation)
     assert_probability_rows(validation_probabilities)
 
-    inner_conditional = ConditionalVolatilityRegressor(
+    fit_probabilities = inner_classifier.predict_proba(x_fit)
+    inner_regressor = ProbabilityAugmentedVolatilityRegressor(
         **config.regressor_params.as_dict(),
         random_seed=config.seed,
         epsilon=config.epsilon,
-    ).fit(x_fit, y_fit, v_fit)
-    validation_mu = inner_conditional.predict_all(x_validation)
-
-    for column in validation_mu.columns:
-        assert_positive_finite(validation_mu[column].to_numpy(dtype=float), f"validation_{column}")
+    ).fit(x_fit, fit_probabilities, v_fit)
+    validation_raw = inner_regressor.predict(x_validation, validation_probabilities)
+    validation_nqb = inner_regressor.predict(x_validation, _no_break_probabilities(len(validation)))
+    assert_positive_finite(validation_raw, "validation_raw")
+    assert_positive_finite(validation_nqb, "validation_no_qualifying_break")
 
     grid = _threshold_grid(config)
-    threshold, curve = select_qlike_threshold(
-        actual_v=validation["actual_v"].to_numpy(dtype=float),
-        probabilities=validation_probabilities,
-        mu_frame=validation_mu,
-        threshold_grid=grid,
-        epsilon=config.epsilon,
+    q_validation = break_probability(validation_probabilities)
+    curve = pd.DataFrame(
+        {
+            "threshold": grid,
+            "validation_qlike": [
+                float(
+                    np.mean(
+                        qlike(
+                            validation["actual_v"],
+                            np.where(q_validation <= value, validation_nqb, validation_raw),
+                            config.epsilon,
+                        )
+                    )
+                )
+                for value in grid
+            ],
+            "warning_share": [float(np.mean(q_validation > value)) for value in grid],
+        }
     )
-    validation_raw = mixture_forecast(validation_probabilities, validation_mu)
-    validation_nqb = validation_mu[DIRECTION_MU_COLUMNS[0]].to_numpy(dtype=float)
-    validation_qlike = thresholded_mixture_forecast(validation_probabilities, validation_mu, threshold)
+    best = curve["validation_qlike"].min()
+    threshold = float(curve.loc[np.isclose(curve["validation_qlike"], best), "threshold"].max())
+    validation_qlike = np.where(q_validation <= threshold, validation_nqb, validation_raw)
 
     curve.insert(0, "ticker", bundle.ticker)
     curve.insert(1, "h", horizon)
@@ -351,14 +363,12 @@ def run_fold(
     probs_predictive = classifier.predict_proba(x_test)
     assert_probability_rows(probs_predictive)
 
-    conditional = ConditionalVolatilityRegressor(
+    probs_train = classifier.predict_proba(x_train)
+    regressor = ProbabilityAugmentedVolatilityRegressor(
         **config.regressor_params.as_dict(),
         random_seed=config.seed,
         epsilon=config.epsilon,
-    ).fit(x_train, y_train, v_train)
-    mu_frame = conditional.predict_all(x_test)
-    for column in mu_frame.columns:
-        assert_positive_finite(mu_frame[column].to_numpy(dtype=float), column)
+    ).fit(x_train, probs_train, v_train)
 
     direct = DirectVolatilityRegressor(
         **config.regressor_params.as_dict(),
@@ -374,14 +384,14 @@ def run_fold(
     probs_seasonal = seasonal_model.predict_proba(test["minute_of_day"].to_numpy(dtype=int))
     probs_oracle = oracle_probabilities(y_test)
 
-    forecast_predictive_raw = mixture_forecast(probs_predictive, mu_frame)
-    forecast_predictive_qlike = thresholded_mixture_forecast(probs_predictive, mu_frame, threshold)
-    forecast_constant = mixture_forecast(probs_constant, mu_frame)
-    forecast_seasonal = mixture_forecast(probs_seasonal, mu_frame)
-    forecast_oracle = mixture_forecast(probs_oracle, mu_frame)
-    forecast_nqb = mu_frame[DIRECTION_MU_COLUMNS[0]].to_numpy(dtype=float)
+    forecast_predictive_raw = regressor.predict(x_test, probs_predictive)
+    forecast_constant = regressor.predict(x_test, probs_constant)
+    forecast_seasonal = regressor.predict(x_test, probs_seasonal)
+    forecast_oracle = regressor.predict(x_test, probs_oracle)
+    forecast_nqb = regressor.predict(x_test, _no_break_probabilities(len(test)))
     q_test = break_probability(probs_predictive)
     warning_test = q_test > threshold
+    forecast_predictive_qlike = np.where(warning_test, forecast_predictive_raw, forecast_nqb)
     threshold_summary["test_warning_share"] = float(np.mean(warning_test))
     threshold_summary["test_start_row_id"] = int(test["row_id"].min())
     threshold_summary["test_end_row_id"] = int(test["row_id"].max())
@@ -421,7 +431,7 @@ def run_fold(
     predictions.insert(4, "h", horizon)
     predictions.insert(5, "d", late_break_buffer)
     predictions.rename(columns={"z": "z_true"}, inplace=True)
-    predictions = pd.concat([predictions, probabilities_to_frame(probs_predictive), mu_frame.reset_index(drop=True)], axis=1)
+    predictions = pd.concat([predictions, probabilities_to_frame(probs_predictive)], axis=1)
     predictions["break_probability"] = q_test
     predictions["qlike_threshold"] = threshold
     predictions["warning_q_gt_threshold"] = warning_test
@@ -433,7 +443,6 @@ def run_fold(
     predictions["forecast_oracle"] = forecast_oracle
     predictions["forecast_no_qualifying_break"] = forecast_nqb
     predictions["forecast_direct"] = forecast_direct
-    assert_oracle_forecast_identity(predictions)
     assert_thresholded_forecast_consistency(predictions)
 
     class_prefix = {
@@ -451,7 +460,7 @@ def run_fold(
     if config.save_models:
         model_dir = run_dir / "models" / f"df_{bundle.df_index}" / f"h_{horizon}" / f"fold_{fold.fold_id:04d}"
         classifier_path = classifier.save(model_dir / "direction_classifier")
-        conditional_path = conditional.save(model_dir / "conditional_volatility_regressor")
+        regressor_path = regressor.save(model_dir / "probability_augmented_volatility_regressor")
         direct_path = direct.save(model_dir / "direct_volatility_regressor")
         logger.info(
             "df_index={} h={} fold={} saved models: {}, {}, {}",
@@ -459,7 +468,7 @@ def run_fold(
             horizon,
             fold.fold_id,
             classifier_path,
-            conditional_path,
+            regressor_path,
             direct_path,
         )
 
@@ -558,9 +567,6 @@ def run_pipeline(config: ForecastingConfig, run_dir: Path) -> dict[str, Path]:
     ].to_numpy(dtype=float)
     assert_probability_rows(probs)
     for column in [
-        "mu_downward_break",
-        "mu_no_qualifying_break",
-        "mu_upward_break",
         "forecast_predictive_raw",
         "forecast_predictive_qlike",
         "forecast_predictive",
@@ -571,7 +577,6 @@ def run_pipeline(config: ForecastingConfig, run_dir: Path) -> dict[str, Path]:
         "forecast_direct",
     ]:
         assert_positive_finite(predictions_all[column].to_numpy(dtype=float), column)
-    assert_oracle_forecast_identity(predictions_all)
     assert_thresholded_forecast_consistency(predictions_all)
 
     classification_all = classification_metrics_by_groups(predictions_all)

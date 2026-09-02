@@ -217,7 +217,7 @@ class CatBoostDirectionClassifier:
         return model_path
 
 
-class ConditionalVolatilityRegressor:
+class ProbabilityAugmentedVolatilityRegressor:
     def __init__(
         self,
         *,
@@ -241,20 +241,23 @@ class ConditionalVolatilityRegressor:
         self.smearing_: float = 1.0
 
     @staticmethod
-    def _scenario_name(z: int) -> str:
-        return {-1: "downward_break", 0: "no_qualifying_break", 1: "upward_break"}[int(z)]
-
-    def _with_scenario(self, x: pd.DataFrame, z: np.ndarray | int) -> pd.DataFrame:
+    def _with_probabilities(x: pd.DataFrame, probabilities: np.ndarray) -> pd.DataFrame:
+        probabilities = normalize_probabilities(probabilities)
+        if len(x) != len(probabilities):
+            raise ValueError("Features and class probabilities must have the same number of rows")
         result = x.copy()
-        if np.isscalar(z):
-            result["scenario_z"] = self._scenario_name(int(z))
-        else:
-            result["scenario_z"] = [self._scenario_name(int(value)) for value in np.asarray(z, dtype=int)]
+        for idx, klass in enumerate(DIRECTION_CLASSES):
+            result[DIRECTION_PROB_COLUMNS[klass]] = probabilities[:, idx]
         return result
 
-    def fit(self, x: pd.DataFrame, z: np.ndarray, v: np.ndarray) -> "ConditionalVolatilityRegressor":
+    def fit(
+        self,
+        x: pd.DataFrame,
+        probabilities: np.ndarray,
+        v: np.ndarray,
+    ) -> "ProbabilityAugmentedVolatilityRegressor":
         y = np.log(np.maximum(np.asarray(v, dtype=float), self.epsilon))
-        train = self._with_scenario(x, z)
+        train = self._with_probabilities(x, probabilities)
         if len(train) == 0:
             raise ValueError("Cannot fit regressor on an empty sample")
         if len(train) < 10:
@@ -272,7 +275,7 @@ class ConditionalVolatilityRegressor:
             allow_writing_files=False,
             verbose=False,
         )
-        pool = Pool(train, y, cat_features=["scenario_z"], feature_names=list(train.columns))
+        pool = Pool(train, y, feature_names=list(train.columns))
         model.fit(pool)
         self.model_ = model
         pred_log = np.asarray(model.predict(pool), dtype=float)
@@ -281,22 +284,15 @@ class ConditionalVolatilityRegressor:
             self.smearing_ = 1.0
         return self
 
-    def predict_scenario(self, x: pd.DataFrame, z: int) -> np.ndarray:
+    def predict(self, x: pd.DataFrame, probabilities: np.ndarray) -> np.ndarray:
+        augmented = self._with_probabilities(x, probabilities)
         if self.constant_log_ is not None:
             pred_log = np.full(len(x), self.constant_log_, dtype=float)
         elif self.model_ is not None:
-            pred_log = np.asarray(self.model_.predict(self._with_scenario(x, z)), dtype=float)
+            pred_log = np.asarray(self.model_.predict(augmented), dtype=float)
         else:
             raise ValueError("Regressor must be fitted before predict")
         return np.maximum(np.exp(pred_log) * self.smearing_, self.epsilon)
-
-    def predict_all(self, x: pd.DataFrame) -> pd.DataFrame:
-        return pd.DataFrame(
-            {
-                DIRECTION_MU_COLUMNS[klass]: self.predict_scenario(x, klass)
-                for klass in DIRECTION_CLASSES
-            }
-        )
 
     def save(self, path: Path) -> Path:
         path.parent.mkdir(parents=True, exist_ok=True)
