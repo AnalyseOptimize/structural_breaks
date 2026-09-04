@@ -31,7 +31,7 @@ In this repository's local environment the same command can be run as
 Outputs are written under `src/forecasting/out/forecasting_XXXX/`:
 
 - `config.json`
-- `tables/gmm_segment_regimes.csv`
+- `tables/segment_volatility_regimes.csv`
 - `tables/test_predictions.csv`
 - `tables/classification_metrics.csv`
 - `tables/volatility_forecast_metrics.csv`
@@ -50,11 +50,14 @@ directory root.
 The pipeline reuses the existing data loading, trading-period filtering,
 return calculation, technical features, HFT change-point files, and
 expanding-window validation style. The forecasting split uses an embargo of
-`max_lag + h`; each fold refits the GMM scaler, GMM, direction classifier,
-probability-augmented volatility regressor, and direct regressor using only
-training information. The volatility regressor is a single model whose inputs
-are the original forecasting features plus the classifier probabilities for
-downward break, no qualifying break, and upward break.
+`max_lag + h`; each fold builds directional labels from adjacent segment mean
+bipower variation, then refits the direction classifier, probability-augmented
+volatility regressor, and direct regressor using only training information.
+At a qualifying change point, `Z_t = 1` when the next segment has higher
+`mean_bv`, `Z_t = -1` when it has lower `mean_bv`, and `Z_t = 0` when there is
+no qualifying change point. The volatility regressor is a single model whose
+inputs are the original forecasting features plus the classifier probabilities
+for downward break, no qualifying break, and upward break.
 
 For each `ticker x h x outer fold`, the pipeline takes the chronological tail
 of the outer training window as an internal validation window. It fits temporary

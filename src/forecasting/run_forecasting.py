@@ -56,7 +56,7 @@ from .models import (
 )
 from .plotting import plot_actual_vs_forecasts
 from .plotting import plot_threshold_curves
-from .regimes import fit_fold_regime_model
+from .regimes import build_fold_segment_labels
 from .splits import ExpandingWindowSplit, assert_no_information_overlap
 from .targets import build_directional_target, validate_horizon_and_buffer
 from .thresholding import (
@@ -311,10 +311,9 @@ def run_fold(
     feature_rows = bundle.features
     train_row_ids = feature_rows.iloc[fold.train_idx]["row_id"].to_numpy(dtype=int)
     train_info_end = int(train_row_ids.max()) + horizon
-    _, segment_labels = fit_fold_regime_model(
+    segment_labels = build_fold_segment_labels(
         bundle.segments,
         train_info_end=train_info_end,
-        random_state=config.seed + fold.fold_id + horizon + bundle.df_index * 1000,
     )
     segment_labels = segment_labels.copy()
     segment_labels.insert(0, "fold", fold.fold_id)
@@ -422,8 +421,11 @@ def run_fold(
             "first_break_time",
             "first_break_lead",
             "number_of_breaks_within_horizon",
-            "regime_before",
-            "regime_after",
+            "segment_before",
+            "segment_after",
+            "mean_bv_before",
+            "mean_bv_after",
+            "mean_bv_delta",
             "break_eval_group",
         ]
     ].reset_index(drop=True)
@@ -604,7 +606,7 @@ def run_pipeline(config: ForecastingConfig, run_dir: Path) -> dict[str, Path]:
         "volatility_metrics": table_dir / "volatility_forecast_metrics.csv",
         "benchmark_comparison": table_dir / "benchmark_comparison.csv",
         "confusion_matrices": table_dir / "confusion_matrices.csv",
-        "segments": table_dir / "gmm_segment_regimes.csv",
+        "segments": table_dir / "segment_volatility_regimes.csv",
         "qlike_thresholds": table_dir / "qlike_thresholds.csv",
         "threshold_curves": table_dir / "threshold_curves.csv",
         "model_comparison": table_dir / "model_comparison.csv",
