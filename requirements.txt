@@ -9,6 +9,8 @@ arch
 scikit-learn
 statsmodels
 seaborn
+pymc
+arviz
 notebook
 plotly
 tqdm
