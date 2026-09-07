@@ -14,8 +14,11 @@ TARGET_COLUMNS = [
     "first_break_time",
     "first_break_lead",
     "number_of_breaks_within_horizon",
-    "regime_before",
-    "regime_after",
+    "segment_before",
+    "segment_after",
+    "mean_bv_before",
+    "mean_bv_after",
+    "mean_bv_delta",
 ]
 
 
@@ -68,6 +71,17 @@ def _safe_timestamp(times: pd.Series, index: int | float) -> object:
     return times.iloc[int(index)]
 
 
+def volatility_shift_direction(before_bv: float, after_bv: float) -> int:
+    if not np.isfinite(before_bv) or not np.isfinite(after_bv):
+        return 0
+    delta = after_bv - before_bv
+    if delta > 0:
+        return 1
+    if delta < 0:
+        return -1
+    return 0
+
+
 def build_directional_target(
     df: pd.DataFrame,
     segment_labels: pd.DataFrame,
@@ -81,7 +95,6 @@ def build_directional_target(
     segment_id = df["segment_id"].to_numpy(dtype=int)
 
     label_by_segment = segment_labels.set_index("segment")
-    regime_by_segment = label_by_segment["ordered_regime"].to_dict()
     mean_bv_by_segment = label_by_segment["mean_bv"].to_dict()
 
     valid_window = future_window_valid(df["time"], h)
@@ -94,8 +107,11 @@ def build_directional_target(
     first_break_idx = np.full(n, np.nan, dtype=float)
     first_break_lead = np.full(n, np.nan, dtype=float)
     break_count = np.zeros(n, dtype=int)
-    regime_before = np.full(n, np.nan, dtype=float)
-    regime_after = np.full(n, np.nan, dtype=float)
+    segment_before = np.full(n, np.nan, dtype=float)
+    segment_after = np.full(n, np.nan, dtype=float)
+    mean_bv_before = np.full(n, np.nan, dtype=float)
+    mean_bv_after = np.full(n, np.nan, dtype=float)
+    mean_bv_delta = np.full(n, np.nan, dtype=float)
 
     for t in range(n):
         horizon_end = t + h
@@ -123,25 +139,15 @@ def build_directional_target(
         has_qualifying[t] = True
         before_segment = int(segment_id[first - 1]) if first > 0 else int(segment_id[first])
         after_segment = int(segment_id[first])
-        before_rank = regime_by_segment.get(before_segment, np.nan)
-        after_rank = regime_by_segment.get(after_segment, np.nan)
-        regime_before[t] = before_rank
-        regime_after[t] = after_rank
-
-        if np.isfinite(before_rank) and np.isfinite(after_rank) and before_rank != after_rank:
-            z[t] = 1 if after_rank > before_rank else -1
-            continue
-
         before_bv = mean_bv_by_segment.get(before_segment, np.nan)
         after_bv = mean_bv_by_segment.get(after_segment, np.nan)
+        segment_before[t] = before_segment
+        segment_after[t] = after_segment
+        mean_bv_before[t] = before_bv
+        mean_bv_after[t] = after_bv
         if np.isfinite(before_bv) and np.isfinite(after_bv):
-            delta = after_bv - before_bv
-            if delta > 0:
-                z[t] = 1
-            elif delta < 0:
-                z[t] = -1
-            else:
-                z[t] = 0
+            mean_bv_delta[t] = after_bv - before_bv
+        z[t] = volatility_shift_direction(before_bv, after_bv)
 
     target = pd.DataFrame(
         {
@@ -156,8 +162,11 @@ def build_directional_target(
             "first_break_time": [_safe_timestamp(df["time"], idx) for idx in first_break_idx],
             "first_break_lead": first_break_lead,
             "number_of_breaks_within_horizon": break_count,
-            "regime_before": regime_before,
-            "regime_after": regime_after,
+            "segment_before": segment_before,
+            "segment_after": segment_after,
+            "mean_bv_before": mean_bv_before,
+            "mean_bv_after": mean_bv_after,
+            "mean_bv_delta": mean_bv_delta,
         }
     )
     target["break_eval_group"] = np.select(
@@ -186,7 +195,6 @@ def assert_target_boundary_rules() -> None:
     labels = pd.DataFrame(
         {
             "segment": [0, 1],
-            "ordered_regime": [0, 1],
             "mean_bv": [1.0, 2.0],
         }
     )
@@ -198,6 +206,7 @@ def assert_target_boundary_rules() -> None:
     target1 = build_directional_target(df1, labels, h=h, d=d)
     assert target1.loc[0, "has_qualifying_break"]
     assert target1.loc[0, "z"] == 1
+    assert target1.loc[0, "mean_bv_delta"] > 0
 
     df2 = df.copy()
     df2.loc[13, "cp"] = 1
@@ -211,7 +220,17 @@ def assert_target_boundary_rules() -> None:
     assert not target3.loc[0, "has_any_break"]
     assert target3.loc[0, "z"] == 0
 
+    descending_labels = pd.DataFrame(
+        {
+            "segment": [0, 1],
+            "mean_bv": [2.0, 1.0],
+        }
+    )
+    target4 = build_directional_target(df1, descending_labels, h=h, d=d)
+    assert target4.loc[0, "has_qualifying_break"]
+    assert target4.loc[0, "z"] == -1
+    assert target4.loc[0, "mean_bv_delta"] < 0
+
     target_d0 = build_directional_target(df1, labels, h=h, d=0)
     target_d2 = build_directional_target(df1, labels, h=h, d=2)
     np.testing.assert_allclose(target_d0["v_target"], target_d2["v_target"], equal_nan=True)
-

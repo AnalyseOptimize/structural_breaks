@@ -16,13 +16,6 @@ DEFAULT_SEED = 42
 DEFAULT_THRESHOLD_GRID_SIZE = 201
 DEFAULT_THRESHOLD_VALIDATION_FRACTION = 0.2
 
-REGIME_NAMES = {
-    0: "background",
-    1: "normal",
-    2: "elevated",
-    3: "stress",
-}
-
 DIRECTION_CLASSES = (-1, 0, 1)
 DIRECTION_PROB_COLUMNS = {
     -1: "prob_downward_break",
