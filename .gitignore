@@ -5,3 +5,4 @@ src/prediction/out
 *.pdf
 src/notebooks/figs
 .venv
+src/forecasting_ewma/out
