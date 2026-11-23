@@ -1,0 +1,20 @@
+{
+  "cp_template": "HFT_cp_{df_index}_1000_0.0001.npy",
+  "cp_k_max": 1000,
+  "cp_xi": 0.0001,
+  "min_segment": 5,
+  "bv_clip_quantile": 0.999,
+  "max_components": 6,
+  "final_components": 4,
+  "covariance_type": "full",
+  "n_init": 20,
+  "max_iter": 500,
+  "reg_covar": 0.000001,
+  "random_state": 42,
+  "detection_example": {"df_index": 0, "start": 30991, "end": 31683},
+  "prediction_example": {"df_index": 0, "start": 5400, "end": 5600},
+  "catboost_run": "0007",
+  "logreg_run": "0008",
+  "cpi_run": "0007",
+  "intraday_measure": "segment_starts"
+}

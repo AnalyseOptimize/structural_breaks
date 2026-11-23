@@ -6,3 +6,10 @@ src/prediction/out
 src/notebooks/figs
 .venv
 src/forecasting_ewma/out
+
+# Generated publication artifacts and local interpreter state.
+artifacts/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/

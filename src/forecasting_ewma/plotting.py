@@ -2,11 +2,19 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import matplotlib
+
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
 
 
-def plot_representative_tickers(predictions: pd.DataFrame, out_dir: Path, max_tickers: int = 3) -> list[Path]:
+def plot_representative_tickers(
+    predictions: pd.DataFrame,
+    out_dir: Path,
+    max_tickers: int = 3,
+    max_points: int = 5000,
+) -> list[Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
     paths: list[Path] = []
     tickers = predictions["ticker"].drop_duplicates().iloc[:max_tickers]
@@ -16,6 +24,10 @@ def plot_representative_tickers(predictions: pd.DataFrame, out_dir: Path, max_ti
         data = ticker_data.loc[ticker_data["horizon"].eq(horizon)].sort_values("timestamp")
         if data.empty:
             continue
+        if len(data) > max_points:
+            step = max(1, len(data) // max_points)
+            change_rows = data.loc[data["is_change_point"]]
+            data = pd.concat([data.iloc[::step], change_rows]).drop_duplicates("row_id").sort_values("timestamp")
         fig, ax = plt.subplots(figsize=(14, 6))
         ax.plot(data["timestamp"], data["target"], label="Target", color="black", linewidth=1.0)
         ax.plot(data["timestamp"], data["forecast_fixed"], label="Fixed EWMA", linewidth=0.9)
@@ -39,4 +51,3 @@ def plot_representative_tickers(predictions: pd.DataFrame, out_dir: Path, max_ti
         plt.close(fig)
         paths.append(path)
     return paths
-
