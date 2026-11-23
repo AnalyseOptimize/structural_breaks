@@ -295,6 +295,7 @@ def add_cp_target(df, change_points):
 
 
 def make_model(model_name, catboost_params=None, feature_names=None):
+    model_name = model_name.removesuffix("_no_aware")
     if model_name == "logreg":
         return LogisticRegression(max_iter=1000, class_weight="balanced", random_state=42)
 
@@ -477,6 +478,25 @@ def target_can_cp(dataset, subset):
     return dataset.data.iloc[target_idx]["can_cp"].to_numpy(dtype=bool)
 
 
+def prediction_eligibility(dataset, subset, no_aware=False):
+    """No-aware models never consult offline A_t, including during training."""
+    if no_aware:
+        return np.ones(len(subset), dtype=bool)
+    return target_can_cp(dataset, subset)
+
+
+def prepare_prediction_dataset(df, lags, excluded_features, no_aware=False):
+    dataset = Data(df, lags=lags, target_name=TARGET_NAME, h=H)
+    exclusions = list(excluded_features)
+    if no_aware:
+        # Drop all CP-history predictors, even if the ordinary exclusion list
+        # is empty. Targets remain available solely for supervised learning.
+        exclusions += [name for name in dataset.available_features
+                       if name in {TARGET_NAME, "can_cp"} or name.startswith("cp_")]
+    applied, missing = exclude_features(dataset, exclusions)
+    return dataset, applied, missing
+
+
 def subset_index_bounds(subset, mask=None):
     idx = np.asarray(list(subset.indices), dtype=int)
     if mask is not None:
@@ -488,7 +508,7 @@ def subset_index_bounds(subset, mask=None):
 
 def save_model(model, model_dir, fold_id, model_name):
     model_dir.mkdir(parents=True, exist_ok=True)
-    if model_name == "catboost" and hasattr(model, "save_model"):
+    if model_name.removesuffix("_no_aware") == "catboost" and hasattr(model, "save_model"):
         model_path = model_dir / f"fold_{fold_id:04d}.cbm"
         model.save_model(model_path)
     else:
@@ -523,6 +543,8 @@ def run_for_df_index(
     cp_filename,
     multiple_df_indices,
 ):
+    no_aware = args.model.endswith("_no_aware")
+    family = args.model.removesuffix("_no_aware")
     change_points, cp_path = load_change_points(cp_filename)
     catboost_params = None
     catboost_best_entry = None
@@ -531,7 +553,7 @@ def run_for_df_index(
 
     logger.info("Start df_index={} cp_file={}", df_index, cp_path)
 
-    if args.model == "catboost":
+    if family == "catboost":
         catboost_best_params_path = resolve_catboost_best_params_path(args.catboost_best_params_file, out_dir)
         catboost_params, catboost_best_entry = load_catboost_best_params(catboost_best_params_path, df_index)
         logger.info(
@@ -545,8 +567,8 @@ def run_for_df_index(
 
     df = calculate_returns(dataframes[df_index])
     df = add_cp_target(df, change_points)
-    dataset = Data(df, lags=args.lags, target_name=TARGET_NAME, h=H)
-    excluded_applied, excluded_missing = exclude_features(dataset, args.excluded_features)
+    dataset, excluded_applied, excluded_missing = prepare_prediction_dataset(
+        df, args.lags, args.excluded_features, no_aware=no_aware)
     base_model = make_model(args.model, catboost_params=catboost_params, feature_names=dataset.available_features)
 
     logger.info("df_index={} excluded features requested ({}): {}", df_index, len(args.excluded_features), args.excluded_features)
@@ -575,8 +597,8 @@ def run_for_df_index(
     for fold_id, (train_data, test_data) in enumerate(PurgedCV(args.k_folds, args.lags, dataset), start=1):
         X_train, y_train = subset_to_numpy(train_data)
         X_test, y_test = subset_to_numpy(test_data)
-        train_can_cp = target_can_cp(dataset, train_data)
-        test_can_cp = target_can_cp(dataset, test_data)
+        train_can_cp = prediction_eligibility(dataset, train_data, no_aware=no_aware)
+        test_can_cp = prediction_eligibility(dataset, test_data, no_aware=no_aware)
 
         train_mask = np.isfinite(X_train).all(axis=1) & np.isfinite(y_train) & train_can_cp
         test_mask = np.isfinite(X_test).all(axis=1) & np.isfinite(y_test)
@@ -616,7 +638,8 @@ def run_for_df_index(
         model_path = save_model(model, model_dir, fold_id, args.model)
         logger.info("df_index={} fold={} saved_model={}", df_index, fold_id, model_path)
         y_prob = predict_positive_probability(model, X_test)
-        y_prob = np.where(test_can_cp, y_prob, 0.0)
+        if not no_aware:
+            y_prob = np.where(test_can_cp, y_prob, 0.0)
         constant_model = ConstantZeroClassifier().fit(X_train, y_train)
         y_constant_prob = predict_positive_probability(constant_model, X_test)
         y_constant_prob = np.where(test_can_cp, y_constant_prob, 0.0)
@@ -630,6 +653,11 @@ def run_for_df_index(
                     "cp": metadata[TARGET_NAME].to_numpy(dtype=int),
                     "bv": metadata["bv"].to_numpy(dtype=float),
                     "can_cp": metadata["can_cp"].to_numpy(dtype=int),
+                    # can_cp is diagnostic only for no-aware runs. Evaluation
+                    # includes all finite rows; predictions are not gated.
+                    "evaluation_mask": test_can_cp.astype(int),
+                    "fold": fold_id,
+                    "observation": np.asarray(test_data.indices)[test_mask] + dataset.h + dataset.max_lag,
                 }
             )
         )
@@ -646,7 +674,7 @@ def run_for_df_index(
         constant_metrics = calc_metrics(y_test[test_can_cp], y_constant_prob[test_can_cp])
 
         rows.append({"fold": fold_id, "model": args.model, **model_metrics})
-        if args.model != "constant":
+        if args.model != "constant" and not no_aware:
             rows.append({"fold": fold_id, "model": "constant", **constant_metrics})
 
         logger.info(
@@ -665,7 +693,7 @@ def run_for_df_index(
             model_metrics["precision"],
             model_metrics["fpr"],
         )
-        if args.model != "constant":
+        if args.model != "constant" and not no_aware:
             logger.info(
                 (
                     "df_index={} fold={} model=constant roc_auc={} pr_auc={} f1={:.8f} accuracy={:.8f} "
@@ -728,6 +756,11 @@ def run_for_df_index(
         json.dump(
             {
                 "df_index": to_jsonable(df_index),
+                "model": args.model,
+                "uses_cp_history": not no_aware,
+                "uses_eligibility_mask": not no_aware,
+                "features": list(dataset.available_features),
+                "evaluation_population": "all_finite" if no_aware else "can_cp",
                 "cp_file": str(cp_path),
                 "threshold": to_jsonable(threshold_tuner.threshold_),
                 "best_f1": to_jsonable(threshold_tuner.best_score_),
@@ -760,7 +793,7 @@ def run_for_df_index(
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--model", choices=["catboost", "logreg", "xgboost", "lightgbm", "naive", "constant"], default="logreg")
+    parser.add_argument("--model", choices=["catboost", "logreg", "catboost_no_aware", "logreg_no_aware", "xgboost", "lightgbm", "naive", "constant"], default="logreg")
     parser.add_argument("--cp-filename-template", type=str, default=CP_FILENAME)
     parser.add_argument("--cp-filename", type=str, default=None)
     parser.add_argument("--df-index", nargs="*", default=None)

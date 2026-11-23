@@ -16,5 +16,69 @@
   "catboost_run": "0007",
   "logreg_run": "0008",
   "cpi_run": "0007",
-  "intraday_measure": "segment_starts"
+  "intraday_measure": "segment_starts",
+  "prediction_no_aware": {
+    "lags": 5,
+    "k_folds": 5,
+    "excluded_features": [
+      "prev_day_close", "price_upper_limit", "price_lower_limit", "zero_returns", "g", "d"
+    ],
+    "catboost_best_params_file": "src/prediction/out/catboost_classifier_tuning_best_by_df_0002.json"
+  },
+  "placebo": {
+    "n_observations": 10000,
+    "seed": 42,
+    "start_date": "2024-01-02",
+    "substeps": 12,
+    "break_probability": 0.043,
+    "before": {
+      "sigma": 0.0001,
+      "lambd": 0.05
+    },
+    "after": {
+      "sigma": 0.0001,
+      "lambd": 0.1
+    },
+    "mu": 0.0,
+    "jump_mean": 0.0,
+    "jump_std": 0.004,
+    "initial_price": 26.0,
+    "log_volume_mean": 8.85,
+    "log_volume_std": 1.26,
+    "calibration": {
+      "description": "Rounded descriptive scale of the 16 local stocks; not a jump-diffusion parameter fit. lambd is price jumps per trading minute; break_probability is a separate iid structural-break probability.",
+      "real_median_return_std": 0.0016885180967636192,
+      "real_median_abs_return_q99": 0.005890177918830947,
+      "real_median_detected_break_rate": 0.0042977767391558595
+    },
+    "prediction": {
+      "h": 1,
+      "lags": 5,
+      "k_folds": 5,
+      "models": [
+        "catboost",
+        "logreg",
+        "constant",
+        "naive"
+      ],
+      "excluded_features": [
+        "prev_day_close",
+        "price_upper_limit",
+        "price_lower_limit",
+        "zero_returns",
+        "g",
+        "d"
+      ],
+      "catboost_params": {
+        "iterations": 200,
+        "learning_rate": 0.05,
+        "depth": 4,
+        "l2_leaf_reg": 10.0,
+        "auto_class_weights": "SqrtBalanced",
+        "thread_count": 1,
+        "allow_writing_files": false
+      },
+      "reference": "CatBoost 0007 df_index=0, LogReg 0008; same shared model factories and historical OOF threshold selection."
+    }
+  }
 }

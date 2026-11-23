@@ -1,0 +1,81 @@
+% Requires: \usepackage{booktabs,longtable,multirow}
+% Bold values are ticker-level best metrics; FPR is lower-is-better.
+\begin{longtable}{@{}llrrrrrrr@{}}
+\caption{Метрики классификации CatBoost по тикерам}\label{tab:classification-metrics-catboost}\\
+\toprule
+\textbf{Ticker} & \textbf{Model} & \textbf{ROC-AUC} & \textbf{PR-AUC} & \textbf{F1} & \textbf{Accuracy} & \textbf{Recall} & \textbf{Precision} & \textbf{FPR} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Ticker} & \textbf{Model} & \textbf{ROC-AUC} & \textbf{PR-AUC} & \textbf{F1} & \textbf{Accuracy} & \textbf{Recall} & \textbf{Precision} & \textbf{FPR} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{9}{r}{Продолжение на следующей странице} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\multirow{3}{*}{601899.SH} & catboost & \textbf{0.9065} & \textbf{0.2248} & 0.2132 & 0.9847 & 0.2200 & \textbf{0.2713} & 0.0073 \\
+ & catboost\_tuned & 0.8624 & 0.1840 & \textbf{0.2641} & 0.9790 & \textbf{0.3708} & 0.2051 & 0.0148 \\
+ & naive & 0.5000 & 0.0102 & 0.0000 & \textbf{0.9898} & 0.0000 & 0.0000 & \textbf{0.0000} \\
+\midrule
+\multirow{3}{*}{301390.SZ} & catboost\_tuned & \textbf{0.9583} & \textbf{0.1393} & \textbf{0.2453} & 0.9882 & \textbf{0.4533} & 0.1681 & 0.0095 \\
+ & catboost & 0.9244 & 0.1078 & 0.1603 & 0.9904 & 0.1741 & \textbf{0.1701} & 0.0068 \\
+ & naive & 0.5000 & 0.0044 & 0.0000 & \textbf{0.9956} & 0.0000 & 0.0000 & \textbf{0.0000} \\
+\midrule
+\multirow{3}{*}{600900.SH} & catboost & 0.9348 & \textbf{0.0992} & 0.1798 & 0.9904 & 0.2655 & \textbf{0.1449} & 0.0073 \\
+ & catboost\_tuned & \textbf{0.9365} & 0.0912 & \textbf{0.1840} & 0.9914 & \textbf{0.2846} & 0.1359 & 0.0062 \\
+ & naive & 0.5000 & 0.0034 & 0.0000 & \textbf{0.9966} & 0.0000 & 0.0000 & \textbf{0.0000} \\
+\midrule
+\multirow{3}{*}{603065.SH} & catboost & \textbf{0.9382} & \textbf{0.2130} & 0.2642 & 0.9942 & 0.2598 & \textbf{0.2795} & 0.0026 \\
+ & catboost\_tuned & 0.9341 & 0.1901 & \textbf{0.2921} & 0.9909 & \textbf{0.4315} & 0.2208 & 0.0066 \\
+ & naive & 0.5000 & 0.0042 & 0.0000 & \textbf{0.9958} & 0.0000 & 0.0000 & \textbf{0.0000} \\
+\midrule
+\multirow{3}{*}{300750.SZ} & catboost\_tuned & \textbf{0.9051} & \textbf{0.2080} & \textbf{0.2849} & 0.9887 & \textbf{0.3082} & 0.2649 & 0.0063 \\
+ & catboost & 0.8983 & 0.1973 & 0.1763 & 0.9904 & 0.1314 & \textbf{0.2975} & 0.0024 \\
+ & naive & 0.5000 & 0.0088 & 0.0000 & \textbf{0.9912} & 0.0000 & 0.0000 & \textbf{0.0000} \\
+\midrule
+\multirow{3}{*}{603182.SH} & catboost & \textbf{0.9113} & \textbf{0.1815} & 0.1886 & 0.9905 & 0.1730 & \textbf{0.3385} & 0.0037 \\
+ & catboost\_tuned & 0.8850 & 0.1538 & \textbf{0.2757} & 0.9853 & \textbf{0.4012} & 0.2100 & 0.0106 \\
+ & naive & 0.5000 & 0.0073 & 0.0000 & \textbf{0.9927} & 0.0000 & 0.0000 & \textbf{0.0000} \\
+\midrule
+\multirow{3}{*}{688217.SH} & catboost\_tuned & \textbf{0.9170} & \textbf{0.0858} & \textbf{0.1813} & 0.9920 & \textbf{0.2689} & 0.1368 & 0.0056 \\
+ & catboost & 0.9099 & 0.0846 & 0.1322 & 0.9939 & 0.1376 & \textbf{0.1875} & 0.0034 \\
+ & naive & 0.5000 & 0.0033 & 0.0000 & \textbf{0.9967} & 0.0000 & 0.0000 & \textbf{0.0000} \\
+\midrule
+\multirow{3}{*}{601398.SH} & catboost\_tuned & \textbf{0.9244} & \textbf{0.1079} & \textbf{0.2021} & 0.9937 & \textbf{0.2275} & \textbf{0.1818} & 0.0036 \\
+ & catboost & 0.9143 & 0.1036 & 0.1129 & 0.9921 & 0.1536 & 0.1217 & 0.0053 \\
+ & naive & 0.5000 & 0.0035 & 0.0000 & \textbf{0.9965} & 0.0000 & 0.0000 & \textbf{0.0000} \\
+\midrule
+\multirow{3}{*}{600519.SH} & catboost\_tuned & \textbf{0.9132} & \textbf{0.0896} & \textbf{0.1915} & 0.9926 & \textbf{0.2250} & \textbf{0.1667} & 0.0044 \\
+ & catboost & 0.9098 & 0.0872 & 0.1165 & 0.9930 & 0.1387 & 0.1388 & 0.0039 \\
+ & naive & 0.5000 & 0.0039 & 0.0000 & \textbf{0.9961} & 0.0000 & 0.0000 & \textbf{0.0000} \\
+\midrule
+\multirow{3}{*}{301289.SZ} & catboost\_tuned & \textbf{0.9293} & \textbf{0.0954} & \textbf{0.1728} & 0.9926 & \textbf{0.2393} & 0.1353 & 0.0050 \\
+ & catboost & 0.9216 & 0.0899 & 0.1040 & 0.9949 & 0.0946 & \textbf{0.1515} & 0.0024 \\
+ & naive & 0.5000 & 0.0033 & 0.0000 & \textbf{0.9967} & 0.0000 & 0.0000 & \textbf{0.0000} \\
+\midrule
+\multirow{3}{*}{601318.SH} & catboost & \textbf{0.9235} & \textbf{0.0842} & 0.1153 & 0.9955 & 0.1138 & \textbf{0.1754} & 0.0020 \\
+ & catboost\_tuned & 0.9155 & 0.0698 & \textbf{0.1569} & 0.9933 & \textbf{0.2200} & 0.1219 & 0.0045 \\
+ & naive & 0.5000 & 0.0028 & 0.0000 & \textbf{0.9972} & 0.0000 & 0.0000 & \textbf{0.0000} \\
+\midrule
+\multirow{3}{*}{600036.SH} & catboost & \textbf{0.9334} & \textbf{0.0942} & 0.0755 & 0.9959 & 0.0700 & \textbf{0.1635} & 0.0011 \\
+ & catboost\_tuned & 0.9241 & 0.0896 & \textbf{0.1863} & 0.9931 & \textbf{0.2489} & 0.1488 & 0.0045 \\
+ & naive & 0.5000 & 0.0032 & 0.0000 & \textbf{0.9968} & 0.0000 & 0.0000 & \textbf{0.0000} \\
+\midrule
+\multirow{3}{*}{301331.SZ} & catboost & \textbf{0.8771} & \textbf{0.1652} & 0.1435 & 0.9865 & 0.1143 & 0.1948 & 0.0045 \\
+ & catboost\_tuned & 0.8505 & 0.1480 & \textbf{0.2617} & 0.9809 & \textbf{0.3182} & \textbf{0.2222} & 0.0120 \\
+ & naive & 0.5000 & 0.0104 & 0.0000 & \textbf{0.9896} & 0.0000 & 0.0000 & \textbf{0.0000} \\
+\midrule
+\multirow{3}{*}{300059.SZ} & catboost & \textbf{0.8449} & \textbf{0.1485} & 0.1221 & 0.9883 & 0.0878 & \textbf{0.2308} & 0.0026 \\
+ & catboost\_tuned & 0.8134 & 0.1374 & \textbf{0.2479} & 0.9797 & \textbf{0.3037} & 0.2094 & 0.0128 \\
+ & naive & 0.5000 & 0.0102 & 0.0000 & \textbf{0.9898} & 0.0000 & 0.0000 & \textbf{0.0000} \\
+\midrule
+\multirow{3}{*}{001318.SZ} & catboost & \textbf{0.8548} & \textbf{0.1564} & 0.1133 & 0.9907 & 0.0787 & \textbf{0.2542} & 0.0022 \\
+ & catboost\_tuned & 0.8546 & 0.1389 & \textbf{0.2510} & 0.9877 & \textbf{0.2605} & 0.2422 & 0.0065 \\
+ & naive & 0.5000 & 0.0080 & 0.0000 & \textbf{0.9920} & 0.0000 & 0.0000 & \textbf{0.0000} \\
+\midrule
+\multirow{3}{*}{688695.SH} & catboost & \textbf{0.8702} & \textbf{0.2430} & 0.2902 & 0.9775 & 0.2727 & \textbf{0.3145} & 0.0103 \\
+ & catboost\_tuned & 0.8498 & 0.2249 & \textbf{0.3212} & 0.9722 & \textbf{0.3788} & 0.2788 & 0.0173 \\
+ & naive & 0.5000 & 0.0173 & 0.0000 & \textbf{0.9827} & 0.0000 & 0.0000 & \textbf{0.0000} \\
+\end{longtable}

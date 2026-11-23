@@ -1,0 +1,7 @@
+# Publication exports plus fresh detection and classification training.
+-r requirements-publication.txt
+catboost>=1.2
+torch>=2.0
+loguru>=0.7
+tqdm>=4.65
+threadpoolctl>=3.1

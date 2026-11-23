@@ -19,6 +19,11 @@ python -m src.publication.run --kernel structural-breaks
 
 With an existing `python3` Jupyter kernel, use `python -m src.publication.run`.
 Run only clustering with `python -m src.publication.run 02`.
+Notebook `03` now additionally fits `logreg_no_aware` and `catboost_no_aware`;
+install `requirements-placebo.txt` before running it. These variants omit CP-history
+features and the offline eligibility mask at training, prediction and evaluation.
+`artifacts/publication/tables/table_06_all_metrics.csv` (and `.tex`) combines them
+with every historical model row, preserving the source run and evaluation population.
 In Jupyter, choose the same environment and run each notebook from top to bottom;
 each notebook is independent of the others.
 
@@ -26,7 +31,7 @@ each notebook is independent of the others.
 | --- | --- | --- |
 | [01_segmentation](notebooks/publication/01_segmentation.ipynb) | Figures 1–2; coverage, segment lengths; Tables 3, 25, 26 | Stock CSVs and cached breakpoints |
 | [02_regimes](notebooks/publication/02_regimes.ipynb) | Figures 3–6; Tables 4–5; Appendix A | Stock CSVs and cached breakpoints; refits GMMs |
-| [03_break_prediction](notebooks/publication/03_break_prediction.ipynb) | Figures 7–11; available Table 6 metrics; Table 7 | Saved classification runs, logs and CPI fold estimates |
+| [03_break_prediction](notebooks/publication/03_break_prediction.ipynb) | Figures 7–11; Table 6 plus no-aware variants; Table 7 | Saved runs and CPI; stock CSVs, breakpoints and CatBoost parameters for new fits |
 | [04_volatility_forecasting](notebooks/publication/04_volatility_forecasting.ipynb) | Table 8 | Saved EWMA metrics and configuration |
 
 Outputs go to `artifacts/publication/`: executed notebooks in `executed/`, figures
@@ -42,6 +47,8 @@ contain no execution output or hidden interactive state.
 - Classification metric and prediction CSVs for CatBoost run `0007` and LogReg
   run `0008`, plus `baseline_train_classification_0007.log` and `..._0008.log`,
   under `src/prediction/out/`.
+- `src/prediction/out/catboost_classifier_tuning_best_by_df_0002.json` for the
+  no-aware models' per-stock hyperparameters.
 - `notebooks/feature_importance_outputs/catboost_cpi_by_fold_0007.csv` and
   `feature_categories.json` in the same directory.
 - `src/forecasting_ewma/out/ewma_forecast_metrics.csv` and `run_config.json`.

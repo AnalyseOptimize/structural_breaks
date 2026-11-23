@@ -120,7 +120,9 @@ def write_manifest(directory, config, inputs, name="manifest"):
         versions[package] = importlib.metadata.version(package)
     sources = (sorted((ROOT / "src/publication").glob("*.py"))
                + sorted((ROOT / "notebooks/publication").glob("*.ipynb"))
-               + [ROOT / "utils/utils.py", ROOT / "requirements-publication.txt"])
+               + [ROOT / "utils/utils.py", ROOT / "utils/data.py", ROOT / "utils/features.py",
+                  ROOT / "src/prediction/baseline_train_classification.py",
+                  ROOT / "requirements-publication.txt", ROOT / "requirements-placebo.txt"])
     payload = {"config": config, "versions": versions,
                "inputs": {str(Path(p).relative_to(ROOT)): file_digest(p) for p in inputs},
                "source_sha256": {str(p.relative_to(ROOT)): file_digest(p) for p in sources},

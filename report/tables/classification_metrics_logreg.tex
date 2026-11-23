@@ -1,0 +1,81 @@
+% Requires: \usepackage{booktabs,longtable,multirow}
+% Bold values are ticker-level best metrics; FPR is lower-is-better.
+\begin{longtable}{@{}llrrrrrrr@{}}
+\caption{Метрики классификации LogReg по тикерам}\label{tab:classification-metrics-logreg}\\
+\toprule
+\textbf{Ticker} & \textbf{Model} & \textbf{ROC-AUC} & \textbf{PR-AUC} & \textbf{F1} & \textbf{Accuracy} & \textbf{Recall} & \textbf{Precision} & \textbf{FPR} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Ticker} & \textbf{Model} & \textbf{ROC-AUC} & \textbf{PR-AUC} & \textbf{F1} & \textbf{Accuracy} & \textbf{Recall} & \textbf{Precision} & \textbf{FPR} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{9}{r}{Продолжение на следующей странице} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\multirow{3}{*}{601899.SH} & logreg & \textbf{0.8526} & \textbf{0.1769} & 0.0750 & 0.8121 & \textbf{0.6956} & 0.0399 & 0.1870 \\
+ & logreg\_tuned & 0.8523 & 0.1445 & \textbf{0.2481} & 0.9830 & 0.2750 & \textbf{0.2260} & 0.0097 \\
+ & naive & 0.5000 & 0.0102 & 0.0000 & \textbf{0.9898} & 0.0000 & 0.0000 & \textbf{0.0000} \\
+\midrule
+\multirow{3}{*}{301390.SZ} & logreg\_tuned & \textbf{0.9387} & \textbf{0.1556} & \textbf{0.2662} & 0.9911 & 0.3833 & \textbf{0.2039} & 0.0063 \\
+ & logreg & 0.8958 & 0.0696 & 0.0343 & 0.9028 & \textbf{0.4839} & 0.0182 & 0.0974 \\
+ & naive & 0.5000 & 0.0044 & 0.0000 & \textbf{0.9956} & 0.0000 & 0.0000 & \textbf{0.0000} \\
+\midrule
+\multirow{3}{*}{600900.SH} & logreg\_tuned & 0.8694 & \textbf{0.0773} & \textbf{0.1324} & 0.9839 & 0.3618 & \textbf{0.0811} & 0.0140 \\
+ & logreg & \textbf{0.8760} & 0.0741 & 0.0300 & 0.8214 & \textbf{0.7940} & 0.0154 & 0.1785 \\
+ & naive & 0.5000 & 0.0034 & 0.0000 & \textbf{0.9966} & 0.0000 & 0.0000 & \textbf{0.0000} \\
+\midrule
+\multirow{3}{*}{603065.SH} & logreg & \textbf{0.8789} & \textbf{0.1368} & 0.0636 & 0.9184 & \textbf{0.6477} & 0.0335 & 0.0805 \\
+ & logreg\_tuned & 0.8782 & 0.1297 & \textbf{0.2467} & 0.9937 & 0.2386 & \textbf{0.2554} & 0.0030 \\
+ & naive & 0.5000 & 0.0042 & 0.0000 & \textbf{0.9958} & 0.0000 & 0.0000 & \textbf{0.0000} \\
+\midrule
+\multirow{3}{*}{300750.SZ} & logreg & 0.8212 & \textbf{0.1088} & 0.0582 & 0.8278 & \textbf{0.6324} & 0.0306 & 0.1710 \\
+ & logreg\_tuned & \textbf{0.8478} & 0.0895 & \textbf{0.2048} & 0.9893 & 0.1887 & \textbf{0.2239} & 0.0048 \\
+ & naive & 0.5000 & 0.0088 & 0.0000 & \textbf{0.9912} & 0.0000 & 0.0000 & \textbf{0.0000} \\
+\midrule
+\multirow{3}{*}{603182.SH} & logreg & \textbf{0.8317} & \textbf{0.1125} & 0.0525 & 0.8287 & \textbf{0.6002} & 0.0284 & 0.1698 \\
+ & logreg\_tuned & 0.7817 & 0.0910 & \textbf{0.1963} & 0.9873 & 0.2216 & \textbf{0.1762} & 0.0073 \\
+ & naive & 0.5000 & 0.0073 & 0.0000 & \textbf{0.9927} & 0.0000 & 0.0000 & \textbf{0.0000} \\
+\midrule
+\multirow{3}{*}{688217.SH} & logreg\_tuned & \textbf{0.8703} & \textbf{0.0735} & \textbf{0.1520} & 0.9911 & 0.2437 & \textbf{0.1105} & 0.0065 \\
+ & logreg & 0.8518 & 0.0731 & 0.0199 & 0.7310 & \textbf{0.8109} & 0.0101 & 0.2694 \\
+ & naive & 0.5000 & 0.0033 & 0.0000 & \textbf{0.9967} & 0.0000 & 0.0000 & \textbf{0.0000} \\
+\midrule
+\multirow{3}{*}{601398.SH} & logreg\_tuned & \textbf{0.8583} & \textbf{0.0507} & \textbf{0.1267} & 0.9928 & 0.1490 & \textbf{0.1101} & 0.0043 \\
+ & logreg & 0.8422 & 0.0385 & 0.0169 & 0.6750 & \textbf{0.8098} & 0.0086 & 0.3259 \\
+ & naive & 0.5000 & 0.0035 & 0.0000 & \textbf{0.9965} & 0.0000 & 0.0000 & \textbf{0.0000} \\
+\midrule
+\multirow{3}{*}{600519.SH} & logreg\_tuned & \textbf{0.8373} & \textbf{0.0617} & \textbf{0.1498} & 0.9923 & 0.1750 & \textbf{0.1310} & 0.0045 \\
+ & logreg & 0.8367 & 0.0579 & 0.0338 & 0.8148 & \textbf{0.6448} & 0.0176 & 0.1848 \\
+ & naive & 0.5000 & 0.0039 & 0.0000 & \textbf{0.9961} & 0.0000 & 0.0000 & \textbf{0.0000} \\
+\midrule
+\multirow{3}{*}{301289.SZ} & logreg\_tuned & \textbf{0.8695} & \textbf{0.0577} & \textbf{0.1220} & 0.9930 & 0.1496 & \textbf{0.1029} & 0.0042 \\
+ & logreg & 0.8554 & 0.0558 & 0.0198 & 0.7411 & \textbf{0.8092} & 0.0101 & 0.2593 \\
+ & naive & 0.5000 & 0.0033 & 0.0000 & \textbf{0.9967} & 0.0000 & 0.0000 & \textbf{0.0000} \\
+\midrule
+\multirow{3}{*}{601318.SH} & logreg\_tuned & \textbf{0.8552} & \textbf{0.0352} & \textbf{0.1060} & 0.9962 & 0.0800 & \textbf{0.1569} & 0.0012 \\
+ & logreg & 0.8414 & 0.0332 & 0.0197 & 0.7961 & \textbf{0.6429} & 0.0101 & 0.2036 \\
+ & naive & 0.5000 & 0.0028 & 0.0000 & \textbf{0.9972} & 0.0000 & 0.0000 & \textbf{0.0000} \\
+\midrule
+\multirow{3}{*}{600036.SH} & logreg & 0.8674 & \textbf{0.0585} & 0.0226 & 0.7995 & \textbf{0.7392} & 0.0115 & 0.2005 \\
+ & logreg\_tuned & \textbf{0.8752} & 0.0541 & \textbf{0.1320} & 0.9916 & 0.2009 & \textbf{0.0983} & 0.0059 \\
+ & naive & 0.5000 & 0.0032 & 0.0000 & \textbf{0.9968} & 0.0000 & 0.0000 & \textbf{0.0000} \\
+\midrule
+\multirow{3}{*}{301331.SZ} & logreg & \textbf{0.8582} & \textbf{0.1670} & 0.0758 & 0.7832 & \textbf{0.7329} & 0.0409 & 0.2160 \\
+ & logreg\_tuned & 0.8390 & 0.1299 & \textbf{0.2158} & 0.9856 & 0.1864 & \textbf{0.2562} & 0.0058 \\
+ & naive & 0.5000 & 0.0104 & 0.0000 & \textbf{0.9896} & 0.0000 & 0.0000 & \textbf{0.0000} \\
+\midrule
+\multirow{3}{*}{300059.SZ} & logreg & 0.8360 & \textbf{0.1151} & 0.0483 & 0.7366 & \textbf{0.6482} & 0.0252 & 0.2647 \\
+ & logreg\_tuned & \textbf{0.8404} & 0.0987 & \textbf{0.1380} & 0.9575 & 0.3089 & \textbf{0.0889} & 0.0353 \\
+ & naive & 0.5000 & 0.0102 & 0.0000 & \textbf{0.9898} & 0.0000 & 0.0000 & \textbf{0.0000} \\
+\midrule
+\multirow{3}{*}{001318.SZ} & logreg & \textbf{0.7491} & \textbf{0.1003} & 0.0741 & 0.8100 & \textbf{0.4936} & 0.0579 & 0.1869 \\
+ & logreg\_tuned & 0.6751 & 0.0631 & \textbf{0.1361} & 0.9805 & 0.1933 & \textbf{0.1050} & 0.0132 \\
+ & naive & 0.5000 & 0.0080 & 0.0000 & \textbf{0.9920} & 0.0000 & 0.0000 & \textbf{0.0000} \\
+\midrule
+\multirow{3}{*}{688695.SH} & logreg & \textbf{0.7971} & \textbf{0.1491} & 0.0837 & 0.7204 & \textbf{0.6916} & 0.0448 & 0.2796 \\
+ & logreg\_tuned & 0.7956 & 0.1380 & \textbf{0.2462} & 0.9743 & 0.2424 & \textbf{0.2500} & 0.0128 \\
+ & naive & 0.5000 & 0.0173 & 0.0000 & \textbf{0.9827} & 0.0000 & 0.0000 & \textbf{0.0000} \\
+\end{longtable}
