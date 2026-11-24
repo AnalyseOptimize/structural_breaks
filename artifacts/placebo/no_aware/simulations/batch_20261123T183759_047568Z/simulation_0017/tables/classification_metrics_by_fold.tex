@@ -1,0 +1,16 @@
+\begin{tabular}{llrrrrrrrr}
+\toprule
+fold & model & constant\_fallback & roc\_auc & pr\_auc & f1 & accuracy & recall & precision & fpr \\
+\midrule
+1 & catboost\_no\_aware & False & 0.664644 & 0.22204 & 0.235294 & 0.993477 & 0.133333 & 1 & 0 \\
+1 & logreg\_no\_aware & False & 0.637344 & 0.137546 & 0.0316623 & 0.815855 & 0.4 & 0.0164835 & 0.180991 \\
+2 & catboost\_no\_aware & False & 0.683863 & 0.405805 & 0.428571 & 0.995986 & 0.3 & 0.75 & 0.000504286 \\
+2 & logreg\_no\_aware & False & 0.756984 & 0.0823578 & 0.0213904 & 0.816357 & 0.4 & 0.010989 & 0.181543 \\
+3 & catboost\_no\_aware & False & 0.717587 & 0.128521 & 0.153846 & 0.988961 & 0.0909091 & 0.5 & 0.00101471 \\
+3 & logreg\_no\_aware & False & 0.718394 & 0.0962598 & 0.0541761 & 0.789764 & 0.545455 & 0.0285036 & 0.207509 \\
+4 & catboost\_no\_aware & False & 0.693357 & 0.309461 & 0.266667 & 0.994481 & 0.153846 & 1 & 0 \\
+4 & logreg\_no\_aware & False & 0.766472 & 0.192964 & 0.0332717 & 0.737582 & 0.692308 & 0.0170455 & 0.262121 \\
+oof & catboost\_no\_aware\_tuned & False & 0.68106 & 0.202633 & 0.319149 & 0.991972 & 0.25 & 0.441176 & 0.00240142 \\
+oof & logreg\_no\_aware\_tuned & False & 0.708896 & 0.10602 & 0.238411 & 0.985575 & 0.3 & 0.197802 & 0.00922649 \\
+\bottomrule
+\end{tabular}

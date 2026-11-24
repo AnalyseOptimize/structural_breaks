@@ -1,0 +1,3 @@
+model,threshold,n_oof,n_positive,positive_rate,threshold_sample
+catboost_no_aware,0.253,7972,64,0.008028098344204716,same_oof
+logreg_no_aware,0.896,7972,64,0.008028098344204716,same_oof
